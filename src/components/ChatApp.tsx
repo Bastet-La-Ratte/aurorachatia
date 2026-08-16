@@ -1,0 +1,287 @@
+import { useChat } from "@ai-sdk/react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { DefaultChatTransport, type UIMessage } from "ai";
+import { LogOut, MessageSquarePlus, PanelLeft, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+
+import logo from "@/assets/logo.png";
+import {
+  Conversation,
+  ConversationContent,
+  ConversationEmptyState,
+  ConversationScrollButton,
+} from "@/components/ai-elements/conversation";
+import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
+import {
+  PromptInput,
+  PromptInputFooter,
+  PromptInputSubmit,
+  PromptInputTextarea,
+} from "@/components/ai-elements/prompt-input";
+import { Shimmer } from "@/components/ai-elements/shimmer";
+import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  createConversation,
+  deleteConversation,
+  listConversations,
+  listMessages,
+  renameConversation,
+  saveMessage,
+} from "@/lib/chat-db";
+import { cn } from "@/lib/utils";
+
+const transport = new DefaultChatTransport({
+  api: "/api/chat",
+  headers: async () => {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  },
+});
+
+function textOf(message: UIMessage): string {
+  return message.parts
+    .map((part) => (part.type === "text" ? part.text : ""))
+    .join("")
+    .trim();
+}
+
+export function ChatApp({ conversationId }: { conversationId: string }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [input, setInput] = useState("");
+
+  const conversations = useQuery({ queryKey: ["conversations"], queryFn: listConversations });
+  const history = useQuery({
+    queryKey: ["messages", conversationId],
+    queryFn: () => listMessages(conversationId),
+  });
+
+  const initialMessages = useMemo<UIMessage[]>(
+    () =>
+      (history.data ?? []).map((row) => ({
+        id: row.id,
+        role: row.role,
+        parts: [{ type: "text" as const, text: row.content }],
+      })),
+    [history.data],
+  );
+
+  const { messages, sendMessage, status, stop } = useChat({
+    id: conversationId,
+    messages: initialMessages,
+    transport,
+    onError: (error) => {
+      const message = error.message.includes("429")
+        ? "Trop de requêtes d'un coup, réessaie dans un instant."
+        : error.message.includes("402")
+          ? "Le crédit IA de l'application est épuisé."
+          : "L'IA n'a pas pu répondre. Réessaie.";
+      toast.error(message);
+    },
+    onFinish: async ({ message }) => {
+      const content = textOf(message);
+      if (!content) return;
+      try {
+        await saveMessage(conversationId, "assistant", content);
+        await queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      } catch {
+        toast.error("Réponse non sauvegardée.");
+      }
+    },
+  });
+
+  const newChat = useMutation({
+    mutationFn: createConversation,
+    onSuccess: async (conversation) => {
+      await queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      setSidebarOpen(false);
+      navigate({ to: "/c/$id", params: { id: conversation.id } });
+    },
+    onError: () => toast.error("Impossible de créer la discussion."),
+  });
+
+  const removeChat = useMutation({
+    mutationFn: deleteConversation,
+    onSuccess: async (_data, id) => {
+      await queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      if (id === conversationId) navigate({ to: "/", replace: true });
+    },
+  });
+
+  const busy = status === "submitted" || status === "streaming";
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const text = input.trim();
+    if (!text || busy) return;
+    setInput("");
+
+    const isFirst = messages.length === 0;
+    sendMessage({ text });
+
+    try {
+      await saveMessage(conversationId, "user", text);
+      if (isFirst) {
+        await renameConversation(conversationId, text);
+        await queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      }
+    } catch {
+      toast.error("Message non sauvegardé dans l'historique.");
+    }
+  };
+
+  const signOut = async () => {
+    await supabase.auth.signOut();
+    navigate({ to: "/auth", replace: true });
+  };
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-background text-foreground">
+      <aside
+        className={cn(
+          "fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-sidebar-border bg-sidebar transition-transform md:static md:translate-x-0",
+          sidebarOpen ? "translate-x-0" : "-translate-x-full",
+        )}
+      >
+        <div className="flex items-center gap-2 px-4 py-4">
+          <img src={logo} alt="Aurora Chat" width={512} height={512} className="h-7 w-7" />
+          <span className="font-display text-base font-semibold tracking-tight">Aurora Chat</span>
+        </div>
+
+        <div className="px-3">
+          <Button
+            className="w-full justify-start gap-2"
+            onClick={() => newChat.mutate()}
+            disabled={newChat.isPending}
+          >
+            <MessageSquarePlus />
+            Nouvelle discussion
+          </Button>
+        </div>
+
+        <nav className="mt-4 flex-1 space-y-1 overflow-y-auto px-2 pb-4">
+          {(conversations.data ?? []).map((conversation) => (
+            <div
+              key={conversation.id}
+              className={cn(
+                "group flex items-center rounded-lg text-sm",
+                conversation.id === conversationId
+                  ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                  : "hover:bg-sidebar-accent/60",
+              )}
+            >
+              <Link
+                to="/c/$id"
+                params={{ id: conversation.id }}
+                onClick={() => setSidebarOpen(false)}
+                className="flex-1 truncate px-3 py-2"
+              >
+                {conversation.title}
+              </Link>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="mr-1 opacity-0 transition-opacity group-hover:opacity-100"
+                aria-label="Supprimer la discussion"
+                onClick={() => removeChat.mutate(conversation.id)}
+              >
+                <Trash2 />
+              </Button>
+            </div>
+          ))}
+        </nav>
+
+        <div className="border-t border-sidebar-border p-3">
+          <Button variant="ghost" className="w-full justify-start gap-2" onClick={signOut}>
+            <LogOut />
+            Se déconnecter
+          </Button>
+        </div>
+      </aside>
+
+      {sidebarOpen && (
+        <button
+          type="button"
+          aria-label="Fermer le menu"
+          className="fixed inset-0 z-30 bg-background/70 md:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex items-center gap-2 border-b border-border px-4 py-3 md:hidden">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Ouvrir le menu"
+            onClick={() => setSidebarOpen(true)}
+          >
+            <PanelLeft />
+          </Button>
+          <span className="font-display text-sm font-semibold">Aurora Chat</span>
+        </header>
+
+        <Conversation className="flex-1">
+          <ConversationContent className="mx-auto w-full max-w-3xl px-4 py-6">
+            {messages.length === 0 ? (
+              <ConversationEmptyState
+                icon={
+                  <img
+                    src={logo}
+                    alt="Aurora Chat"
+                    width={512}
+                    height={512}
+                    className="h-12 w-12"
+                  />
+                }
+                title="Pose ta première question"
+                description="Code, rédaction, idées, explications — messages illimités."
+              />
+            ) : (
+              messages.map((message) => (
+                <Message from={message.role} key={message.id}>
+                  <MessageContent
+                    className={cn(
+                      message.role === "assistant" && "bg-transparent px-0 text-foreground",
+                    )}
+                  >
+                    <MessageResponse>{textOf(message)}</MessageResponse>
+                  </MessageContent>
+                </Message>
+              ))
+            )}
+            {status === "submitted" && <Shimmer className="text-sm">Réflexion…</Shimmer>}
+          </ConversationContent>
+          <ConversationScrollButton />
+        </Conversation>
+
+        <div className="border-t border-border bg-background px-4 py-4">
+          <div className="mx-auto w-full max-w-3xl">
+            <PromptInput onSubmit={submit}>
+              <PromptInputTextarea
+                value={input}
+                onChange={(event) => setInput(event.target.value)}
+                placeholder="Écris ton message…"
+              />
+              <PromptInputFooter className="justify-end">
+                <PromptInputSubmit
+                  status={status}
+                  disabled={!input.trim() && !busy}
+                  onClick={busy ? () => stop() : undefined}
+                />
+              </PromptInputFooter>
+            </PromptInput>
+            <p className="mt-2 text-center text-xs text-muted-foreground">
+              Aurora peut se tromper — vérifie les informations importantes.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

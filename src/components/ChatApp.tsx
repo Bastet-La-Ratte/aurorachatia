@@ -115,9 +115,9 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
 
   const busy = status === "submitted" || status === "streaming";
 
-  const submit = async (event: React.FormEvent) => {
+  const submit = async (message: PromptInputMessage, event: React.FormEvent) => {
     event.preventDefault();
-    const text = input.trim();
+    const text = (message.text || input).trim();
     if (!text || busy) return;
     setInput("");
 

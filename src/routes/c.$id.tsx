@@ -11,7 +11,8 @@ export const Route = createFileRoute("/c/$id")({
       { title: "Discussion — Aurora Chat" },
       {
         name: "description",
-        content: "Reprends ta discussion avec Aurora : historique sauvegardé et messages illimités.",
+        content:
+          "Reprends ta discussion avec Aurora : historique sauvegardé et messages illimités.",
       },
       { property: "og:title", content: "Discussion — Aurora Chat" },
       {

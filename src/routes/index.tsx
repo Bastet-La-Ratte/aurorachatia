@@ -1,24 +1,64 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
 
-// No head() here: the home route inherits title/description/og/twitter from
-// __root.tsx, and ships no og:image so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
+import { Shimmer } from "@/components/ai-elements/shimmer";
+import { useAuth } from "@/hooks/useAuth";
+import { createConversation, listConversations, listMessages } from "@/lib/chat-db";
+
 export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "Aurora Chat — l'IA sans limite, sans vérification d'e-mail" },
+      {
+        name: "description",
+        content:
+          "Aurora Chat : un assistant IA façon ChatGPT. Compte instantané sans vérification d'e-mail, messages illimités, historique de discussions sauvegardé.",
+      },
+      { property: "og:title", content: "Aurora Chat — l'IA sans limite" },
+      {
+        property: "og:description",
+        content: "Compte instantané, messages illimités, historique sauvegardé.",
+      },
+    ],
+  }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
 function Index() {
+  const { session, loading } = useAuth();
+  const navigate = useNavigate();
+  const started = useRef(false);
+
+  useEffect(() => {
+    if (loading) return;
+    if (!session) {
+      navigate({ to: "/auth", replace: true });
+      return;
+    }
+    if (started.current) return;
+    started.current = true;
+
+    (async () => {
+      const conversations = await listConversations();
+      const latest = conversations[0];
+      if (latest) {
+        const messages = await listMessages(latest.id);
+        if (messages.length === 0) {
+          navigate({ to: "/c/$id", params: { id: latest.id }, replace: true });
+          return;
+        }
+      }
+      const created = await createConversation();
+      navigate({ to: "/c/$id", params: { id: created.id }, replace: true });
+    })().catch(() => {
+      started.current = false;
+    });
+  }, [loading, session, navigate]);
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
+    <main className="flex min-h-screen items-center justify-center bg-background">
+      <h1 className="sr-only">Aurora Chat</h1>
+      <Shimmer className="text-sm">Préparation de ta discussion…</Shimmer>
+    </main>
   );
 }

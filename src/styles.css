@@ -4,6 +4,13 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@theme {
+  --font-display: "Sora", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --shadow-glow: 0 18px 60px -30px oklch(0.72 0.16 55 / 0.55);
+}
+
+
 /*
  * Design system definition.
  *

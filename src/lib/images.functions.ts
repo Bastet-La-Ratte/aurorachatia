@@ -1,0 +1,17 @@
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+const InputSchema = z.object({ prompt: z.string().min(3).max(2000) });
+
+export type GenerateImageResult =
+  | { ok: true; url: string; used: number; limit: number | null }
+  | { ok: false; reason: "quota" | "credits" | "rate" | "error"; message: string };
+
+export const generateImage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => InputSchema.parse(input))
+  .handler(async ({ data, context }): Promise<GenerateImageResult> => {
+    const { runImageGeneration } = await import("@/lib/images.server");
+    return runImageGeneration(context.userId, data.prompt);
+  });

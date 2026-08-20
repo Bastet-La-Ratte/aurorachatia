@@ -38,6 +38,27 @@ export type Database = {
         }
         Relationships: []
       }
+      daily_usage: {
+        Row: {
+          day: string
+          images: number
+          messages: number
+          user_id: string
+        }
+        Insert: {
+          day?: string
+          images?: number
+          messages?: number
+          user_id: string
+        }
+        Update: {
+          day?: string
+          images?: number
+          messages?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       messages: {
         Row: {
           content: string
@@ -73,15 +94,58 @@ export type Database = {
           },
         ]
       }
+      profiles: {
+        Row: {
+          ai_length: string
+          ai_name: string
+          ai_tone: string
+          created_at: string
+          custom_instructions: string
+          display_name: string
+          id: string
+          plan: Database["public"]["Enums"]["plan_tier"]
+          updated_at: string
+        }
+        Insert: {
+          ai_length?: string
+          ai_name?: string
+          ai_tone?: string
+          created_at?: string
+          custom_instructions?: string
+          display_name?: string
+          id: string
+          plan?: Database["public"]["Enums"]["plan_tier"]
+          updated_at?: string
+        }
+        Update: {
+          ai_length?: string
+          ai_name?: string
+          ai_tone?: string
+          created_at?: string
+          custom_instructions?: string
+          display_name?: string
+          id?: string
+          plan?: Database["public"]["Enums"]["plan_tier"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      consume_quota: {
+        Args: { _kind: string; _user_id: string }
+        Returns: Json
+      }
+      plan_quota: {
+        Args: { _kind: string; _plan: Database["public"]["Enums"]["plan_tier"] }
+        Returns: number
+      }
     }
     Enums: {
-      [_ in never]: never
+      plan_tier: "free" | "pro" | "ultra"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -208,6 +272,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      plan_tier: ["free", "pro", "ultra"],
+    },
   },
 } as const

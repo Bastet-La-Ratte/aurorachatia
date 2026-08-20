@@ -2,13 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { convertToModelMessages, streamText, type UIMessage } from "ai";
 
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
+import { buildSystemPrompt, consumeQuota, getAiProfile } from "@/lib/quota.server";
 import { getUserIdFromRequest } from "@/lib/request-auth.server";
-
-const SYSTEM_PROMPT = `Tu es Aurora, un assistant IA généraliste, chaleureux et direct.
-- Réponds dans la langue de l'utilisateur (français par défaut).
-- Structure les réponses longues avec du markdown (titres courts, listes, blocs de code).
-- Sois concret : donne des exemples, du code exécutable, des étapes claires.
-- Si tu ne sais pas, dis-le franchement.`;
 
 export const Route = createFileRoute("/api/chat")({
   server: {
@@ -25,13 +20,25 @@ export const Route = createFileRoute("/api/chat")({
         const key = process.env["LOVABLE_API_KEY"];
         if (!key) return new Response("Missing LOVABLE_API_KEY", { status: 500 });
 
+        const quota = await consumeQuota(userId, "message");
+        if (!quota.allowed) {
+          return new Response(
+            JSON.stringify({
+              error: "quota",
+              message: `Tu as atteint ta limite de ${quota.limit} messages pour aujourd'hui.`,
+            }),
+            { status: 402, headers: { "content-type": "application/json" } },
+          );
+        }
+
+        const profile = await getAiProfile(userId);
         const gateway = createLovableAiGatewayProvider(key);
         const messages = body.messages as UIMessage[];
 
         try {
           const result = streamText({
-            model: gateway("google/gemini-3.6-flash"),
-            system: SYSTEM_PROMPT,
+            model: gateway(quota.plan === "free" ? "google/gemini-3.6-flash" : "google/gemini-3.7-flash"),
+            system: buildSystemPrompt(profile),
             messages: await convertToModelMessages(messages),
           });
 

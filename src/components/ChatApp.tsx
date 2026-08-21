@@ -343,7 +343,7 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
                 </Message>
               ))
             )}
-            {status === "submitted" && <Shimmer className="text-sm">Réflexion…</Shimmer>}
+            {imagePending && <Shimmer className="text-sm">Création de l'image…</Shimmer>}
           </ConversationContent>
           <ConversationScrollButton />
         </Conversation>
@@ -354,16 +354,28 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
               <PromptInputTextarea
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
-                placeholder="Écris ton message…"
+                placeholder={imageMode ? "Décris l'image à générer…" : "Écris ton message…"}
               />
-              <PromptInputFooter className="justify-end">
+              <PromptInputFooter className="justify-between">
+                <Button
+                  type="button"
+                  variant={imageMode ? "default" : "ghost"}
+                  size="sm"
+                  className="gap-2"
+                  aria-pressed={imageMode}
+                  onClick={() => setImageMode((value) => !value)}
+                >
+                  <ImageIcon />
+                  Image
+                </Button>
                 <PromptInputSubmit
-                  status={status}
-                  disabled={!input.trim() && !busy}
+                  status={imagePending ? "submitted" : status}
+                  disabled={(!input.trim() && !busy) || imagePending}
                   onClick={busy ? () => stop() : undefined}
                 />
               </PromptInputFooter>
             </PromptInput>
+
             <p className="mt-2 text-center text-xs text-muted-foreground">
               Aurora peut se tromper — vérifie les informations importantes.
             </p>

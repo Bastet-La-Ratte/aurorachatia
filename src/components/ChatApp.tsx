@@ -90,7 +90,7 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
     [history.data],
   );
 
-  const { messages, sendMessage, status, stop } = useChat({
+  const { messages, sendMessage, setMessages, status, stop } = useChat({
     id: conversationId,
     messages: initialMessages,
     transport,
@@ -98,7 +98,7 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
       const message = error.message.includes("429")
         ? "Trop de requêtes d'un coup, réessaie dans un instant."
         : error.message.includes("402")
-          ? "Le crédit IA de l'application est épuisé."
+          ? "Tu as atteint ta limite de messages du jour. Change de formule pour continuer."
           : "L'IA n'a pas pu répondre. Réessaie.";
       toast.error(message);
     },
@@ -108,11 +108,13 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
       try {
         await saveMessage(conversationId, "assistant", content);
         await queryClient.invalidateQueries({ queryKey: ["conversations"] });
+        await queryClient.invalidateQueries({ queryKey: ["usage"] });
       } catch {
         toast.error("Réponse non sauvegardée.");
       }
     },
   });
+
 
   const newChat = useMutation({
     mutationFn: createConversation,

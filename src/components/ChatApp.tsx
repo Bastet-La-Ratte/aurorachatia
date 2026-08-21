@@ -1,8 +1,16 @@
 import { useChat } from "@ai-sdk/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { LogOut, MessageSquarePlus, PanelLeft, Trash2 } from "lucide-react";
+import {
+  Image as ImageIcon,
+  LogOut,
+  MessageSquarePlus,
+  PanelLeft,
+  Settings,
+  Trash2,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -24,6 +32,7 @@ import {
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { getProfile, getUsage } from "@/lib/account-db";
 import {
   createConversation,
   deleteConversation,
@@ -32,7 +41,10 @@ import {
   renameConversation,
   saveMessage,
 } from "@/lib/chat-db";
+import { generateImage } from "@/lib/images.functions";
+import { formatQuota, PLANS } from "@/lib/plans";
 import { cn } from "@/lib/utils";
+
 
 const transport = new DefaultChatTransport({
   api: "/api/chat",
@@ -55,12 +67,18 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
   const queryClient = useQueryClient();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [input, setInput] = useState("");
+  const [imageMode, setImageMode] = useState(false);
+  const [imagePending, setImagePending] = useState(false);
+  const createImage = useServerFn(generateImage);
 
   const conversations = useQuery({ queryKey: ["conversations"], queryFn: listConversations });
+  const profile = useQuery({ queryKey: ["profile"], queryFn: getProfile });
+  const usage = useQuery({ queryKey: ["usage"], queryFn: getUsage });
   const history = useQuery({
     queryKey: ["messages", conversationId],
     queryFn: () => listMessages(conversationId),
   });
+
 
   const initialMessages = useMemo<UIMessage[]>(
     () =>
@@ -72,7 +90,7 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
     [history.data],
   );
 
-  const { messages, sendMessage, status, stop } = useChat({
+  const { messages, sendMessage, setMessages, status, stop } = useChat({
     id: conversationId,
     messages: initialMessages,
     transport,
@@ -80,7 +98,7 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
       const message = error.message.includes("429")
         ? "Trop de requêtes d'un coup, réessaie dans un instant."
         : error.message.includes("402")
-          ? "Le crédit IA de l'application est épuisé."
+          ? "Tu as atteint ta limite de messages du jour. Change de formule pour continuer."
           : "L'IA n'a pas pu répondre. Réessaie.";
       toast.error(message);
     },
@@ -90,11 +108,13 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
       try {
         await saveMessage(conversationId, "assistant", content);
         await queryClient.invalidateQueries({ queryKey: ["conversations"] });
+        await queryClient.invalidateQueries({ queryKey: ["usage"] });
       } catch {
         toast.error("Réponse non sauvegardée.");
       }
     },
   });
+
 
   const newChat = useMutation({
     mutationFn: createConversation,
@@ -119,22 +139,67 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
   const submit = async (message: PromptInputMessage, event: React.FormEvent) => {
     event.preventDefault();
     const text = (message.text || input).trim();
-    if (!text || busy) return;
+    if (!text || busy || imagePending) return;
     setInput("");
 
     const isFirst = messages.length === 0;
-    sendMessage({ text });
 
-    try {
-      await saveMessage(conversationId, "user", text);
-      if (isFirst) {
-        await renameConversation(conversationId, text);
-        await queryClient.invalidateQueries({ queryKey: ["conversations"] });
+    const persist = async (role: "user" | "assistant", content: string) => {
+      try {
+        await saveMessage(conversationId, role, content);
+      } catch {
+        toast.error("Message non sauvegardé dans l'historique.");
       }
-    } catch {
-      toast.error("Message non sauvegardé dans l'historique.");
+    };
+
+    const titleIfFirst = async () => {
+      if (!isFirst) return;
+      await renameConversation(conversationId, text).catch(() => undefined);
+      await queryClient.invalidateQueries({ queryKey: ["conversations"] });
+    };
+
+    if (imageMode) {
+      setMessages([
+        ...messages,
+        {
+          id: crypto.randomUUID(),
+          role: "user",
+          parts: [{ type: "text" as const, text }],
+        },
+      ]);
+      setImagePending(true);
+      try {
+        const result = await createImage({ data: { prompt: text } });
+        if (!result.ok) {
+          toast.error(result.message);
+          return;
+        }
+        const markdown = `![${text.replace(/[[\]]/g, "")}](${result.url})`;
+        await persist("user", text);
+        await persist("assistant", markdown);
+        setMessages((previous) => [
+          ...previous,
+          {
+            id: crypto.randomUUID(),
+            role: "assistant",
+            parts: [{ type: "text" as const, text: markdown }],
+          },
+        ]);
+        await titleIfFirst();
+        await queryClient.invalidateQueries({ queryKey: ["usage"] });
+      } catch {
+        toast.error("La génération d'image a échoué.");
+      } finally {
+        setImagePending(false);
+      }
+      return;
     }
+
+    sendMessage({ text });
+    await persist("user", text);
+    await titleIfFirst();
   };
+
 
   const signOut = async () => {
     await supabase.auth.signOut();
@@ -197,12 +262,34 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
           ))}
         </nav>
 
-        <div className="border-t border-sidebar-border p-3">
+        <div className="space-y-1 border-t border-sidebar-border p-3">
+          {profile.data && (
+            <Link
+              to="/plans"
+              onClick={() => setSidebarOpen(false)}
+              className="mb-2 block rounded-lg bg-sidebar-accent/50 px-3 py-2 text-xs"
+            >
+              <span className="font-semibold">Formule {PLANS[profile.data.plan].name}</span>
+              <span className="mt-1 block text-muted-foreground">
+                {(usage.data?.messages ?? 0).toLocaleString("fr-FR")}/
+                {formatQuota(PLANS[profile.data.plan].messagesPerDay)} messages ·{" "}
+                {(usage.data?.images ?? 0).toLocaleString("fr-FR")}/
+                {formatQuota(PLANS[profile.data.plan].imagesPerDay)} images
+              </span>
+            </Link>
+          )}
+          <Button variant="ghost" className="w-full justify-start gap-2" asChild>
+            <Link to="/settings" onClick={() => setSidebarOpen(false)}>
+              <Settings />
+              Paramètres du compte
+            </Link>
+          </Button>
           <Button variant="ghost" className="w-full justify-start gap-2" onClick={signOut}>
             <LogOut />
             Se déconnecter
           </Button>
         </div>
+
       </aside>
 
       {sidebarOpen && (
@@ -257,6 +344,8 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
               ))
             )}
             {status === "submitted" && <Shimmer className="text-sm">Réflexion…</Shimmer>}
+            {imagePending && <Shimmer className="text-sm">Création de l'image…</Shimmer>}
+
           </ConversationContent>
           <ConversationScrollButton />
         </Conversation>
@@ -267,16 +356,28 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
               <PromptInputTextarea
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
-                placeholder="Écris ton message…"
+                placeholder={imageMode ? "Décris l'image à générer…" : "Écris ton message…"}
               />
-              <PromptInputFooter className="justify-end">
+              <PromptInputFooter className="justify-between">
+                <Button
+                  type="button"
+                  variant={imageMode ? "default" : "ghost"}
+                  size="sm"
+                  className="gap-2"
+                  aria-pressed={imageMode}
+                  onClick={() => setImageMode((value) => !value)}
+                >
+                  <ImageIcon />
+                  Image
+                </Button>
                 <PromptInputSubmit
-                  status={status}
-                  disabled={!input.trim() && !busy}
+                  status={imagePending ? "submitted" : status}
+                  disabled={(!input.trim() && !busy) || imagePending}
                   onClick={busy ? () => stop() : undefined}
                 />
               </PromptInputFooter>
             </PromptInput>
+
             <p className="mt-2 text-center text-xs text-muted-foreground">
               Aurora peut se tromper — vérifie les informations importantes.
             </p>

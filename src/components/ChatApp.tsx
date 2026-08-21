@@ -262,12 +262,34 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
           ))}
         </nav>
 
-        <div className="border-t border-sidebar-border p-3">
+        <div className="space-y-1 border-t border-sidebar-border p-3">
+          {profile.data && (
+            <Link
+              to="/plans"
+              onClick={() => setSidebarOpen(false)}
+              className="mb-2 block rounded-lg bg-sidebar-accent/50 px-3 py-2 text-xs"
+            >
+              <span className="font-semibold">Formule {PLANS[profile.data.plan].name}</span>
+              <span className="mt-1 block text-muted-foreground">
+                {(usage.data?.messages ?? 0).toLocaleString("fr-FR")}/
+                {formatQuota(PLANS[profile.data.plan].messagesPerDay)} messages ·{" "}
+                {(usage.data?.images ?? 0).toLocaleString("fr-FR")}/
+                {formatQuota(PLANS[profile.data.plan].imagesPerDay)} images
+              </span>
+            </Link>
+          )}
+          <Button variant="ghost" className="w-full justify-start gap-2" asChild>
+            <Link to="/settings" onClick={() => setSidebarOpen(false)}>
+              <Settings />
+              Paramètres du compte
+            </Link>
+          </Button>
           <Button variant="ghost" className="w-full justify-start gap-2" onClick={signOut}>
             <LogOut />
             Se déconnecter
           </Button>
         </div>
+
       </aside>
 
       {sidebarOpen && (

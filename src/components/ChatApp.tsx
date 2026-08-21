@@ -139,22 +139,67 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
   const submit = async (message: PromptInputMessage, event: React.FormEvent) => {
     event.preventDefault();
     const text = (message.text || input).trim();
-    if (!text || busy) return;
+    if (!text || busy || imagePending) return;
     setInput("");
 
     const isFirst = messages.length === 0;
-    sendMessage({ text });
 
-    try {
-      await saveMessage(conversationId, "user", text);
-      if (isFirst) {
-        await renameConversation(conversationId, text);
-        await queryClient.invalidateQueries({ queryKey: ["conversations"] });
+    const persist = async (role: "user" | "assistant", content: string) => {
+      try {
+        await saveMessage(conversationId, role, content);
+      } catch {
+        toast.error("Message non sauvegardé dans l'historique.");
       }
-    } catch {
-      toast.error("Message non sauvegardé dans l'historique.");
+    };
+
+    const titleIfFirst = async () => {
+      if (!isFirst) return;
+      await renameConversation(conversationId, text).catch(() => undefined);
+      await queryClient.invalidateQueries({ queryKey: ["conversations"] });
+    };
+
+    if (imageMode) {
+      setMessages([
+        ...messages,
+        {
+          id: crypto.randomUUID(),
+          role: "user",
+          parts: [{ type: "text" as const, text }],
+        },
+      ]);
+      setImagePending(true);
+      try {
+        const result = await createImage({ data: { prompt: text } });
+        if (!result.ok) {
+          toast.error(result.message);
+          return;
+        }
+        const markdown = `![${text.replace(/[[\]]/g, "")}](${result.url})`;
+        await persist("user", text);
+        await persist("assistant", markdown);
+        setMessages((previous) => [
+          ...previous,
+          {
+            id: crypto.randomUUID(),
+            role: "assistant",
+            parts: [{ type: "text" as const, text: markdown }],
+          },
+        ]);
+        await titleIfFirst();
+        await queryClient.invalidateQueries({ queryKey: ["usage"] });
+      } catch {
+        toast.error("La génération d'image a échoué.");
+      } finally {
+        setImagePending(false);
+      }
+      return;
     }
+
+    sendMessage({ text });
+    await persist("user", text);
+    await titleIfFirst();
   };
+
 
   const signOut = async () => {
     await supabase.auth.signOut();

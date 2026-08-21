@@ -343,7 +343,9 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
                 </Message>
               ))
             )}
+            {status === "submitted" && <Shimmer className="text-sm">Réflexion…</Shimmer>}
             {imagePending && <Shimmer className="text-sm">Création de l'image…</Shimmer>}
+
           </ConversationContent>
           <ConversationScrollButton />
         </Conversation>

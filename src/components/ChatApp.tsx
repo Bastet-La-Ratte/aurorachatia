@@ -1,8 +1,16 @@
 import { useChat } from "@ai-sdk/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { LogOut, MessageSquarePlus, PanelLeft, Trash2 } from "lucide-react";
+import {
+  Image as ImageIcon,
+  LogOut,
+  MessageSquarePlus,
+  PanelLeft,
+  Settings,
+  Trash2,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -24,6 +32,7 @@ import {
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { getProfile, getUsage } from "@/lib/account-db";
 import {
   createConversation,
   deleteConversation,
@@ -32,7 +41,10 @@ import {
   renameConversation,
   saveMessage,
 } from "@/lib/chat-db";
+import { generateImage } from "@/lib/images.functions";
+import { formatQuota, PLANS } from "@/lib/plans";
 import { cn } from "@/lib/utils";
+
 
 const transport = new DefaultChatTransport({
   api: "/api/chat",

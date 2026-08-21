@@ -67,12 +67,18 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
   const queryClient = useQueryClient();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [input, setInput] = useState("");
+  const [imageMode, setImageMode] = useState(false);
+  const [imagePending, setImagePending] = useState(false);
+  const createImage = useServerFn(generateImage);
 
   const conversations = useQuery({ queryKey: ["conversations"], queryFn: listConversations });
+  const profile = useQuery({ queryKey: ["profile"], queryFn: getProfile });
+  const usage = useQuery({ queryKey: ["usage"], queryFn: getUsage });
   const history = useQuery({
     queryKey: ["messages", conversationId],
     queryFn: () => listMessages(conversationId),
   });
+
 
   const initialMessages = useMemo<UIMessage[]>(
     () =>

@@ -54,6 +54,14 @@ export async function runImageGeneration(
         message: "Le crédit IA de l'application est épuisé pour la génération d'images.",
       };
     }
+    if (text.includes("content_policy_violation") || text.includes("moderation_blocked")) {
+      return {
+        ok: false,
+        reason: "error",
+        message:
+          "Cette demande a été refusée par la modération (personnages ou personnes protégés). Reformule avec une description générique.",
+      };
+    }
     return { ok: false, reason: "error", message: "La génération d'image a échoué." };
   }
 

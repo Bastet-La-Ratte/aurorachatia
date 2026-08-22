@@ -2,9 +2,23 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { consumeQuota } from "@/lib/quota.server";
 import type { GenerateImageResult } from "@/lib/images.functions";
 
+import { IMAGE_GENERATORS, type ImageGenerator } from "@/lib/image-models";
+
 const BUCKET = "ai-images";
-const MODEL = "openai/gpt-image-2";
 const TEN_YEARS = 60 * 60 * 24 * 365 * 10;
+
+function requestBody(generator: ImageGenerator, prompt: string) {
+  const model = IMAGE_GENERATORS[generator].id;
+  if (generator === "gemini") {
+    return {
+      model,
+      messages: [{ role: "user", content: prompt }],
+      modalities: ["image", "text"],
+    };
+  }
+  return { model, prompt, size: "1024x1024", quality: "medium", n: 1 };
+}
+
 
 function decodeBase64(base64: string): Uint8Array {
   const binary = atob(base64);

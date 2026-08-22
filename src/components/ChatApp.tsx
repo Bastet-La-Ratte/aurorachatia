@@ -32,6 +32,13 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { getProfile, getUsage } from "@/lib/account-db";
 import {
@@ -42,6 +49,12 @@ import {
   renameConversation,
   saveMessage,
 } from "@/lib/chat-db";
+import {
+  DEFAULT_IMAGE_GENERATOR,
+  IMAGE_GENERATORS,
+  IMAGE_GENERATOR_ORDER,
+  type ImageGenerator,
+} from "@/lib/image-models";
 import { generateImage } from "@/lib/images.functions";
 import { formatQuota, PLANS } from "@/lib/plans";
 import { cn } from "@/lib/utils";

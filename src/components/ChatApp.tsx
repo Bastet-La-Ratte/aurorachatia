@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import {
   Image as ImageIcon,
+  Images,
   LogOut,
   MessageSquarePlus,
   PanelLeft,

@@ -83,6 +83,7 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
   const [input, setInput] = useState("");
   const [imageMode, setImageMode] = useState(false);
   const [imagePending, setImagePending] = useState(false);
+  const [generator, setGenerator] = useState<ImageGenerator>(DEFAULT_IMAGE_GENERATOR);
   const createImage = useServerFn(generateImage);
 
   const conversations = useQuery({ queryKey: ["conversations"], queryFn: listConversations });
@@ -183,7 +184,7 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
       ]);
       setImagePending(true);
       try {
-        const result = await createImage({ data: { prompt: text } });
+        const result = await createImage({ data: { prompt: text, generator } });
         if (!result.ok) {
           toast.error(result.message);
           return;

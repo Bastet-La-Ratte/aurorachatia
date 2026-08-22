@@ -3,7 +3,7 @@ import { consumeQuota } from "@/lib/quota.server";
 import type { GenerateImageResult } from "@/lib/images.functions";
 
 const BUCKET = "ai-images";
-const MODEL = "google/gemini-3.1-flash-image";
+const MODEL = "openai/gpt-image-2";
 const TEN_YEARS = 60 * 60 * 24 * 365 * 10;
 
 function decodeBase64(base64: string): Uint8Array {
@@ -32,7 +32,13 @@ export async function runImageGeneration(
   const response = await fetch("https://ai.gateway.lovable.dev/v1/images/generations", {
     method: "POST",
     headers: { "content-type": "application/json", "Lovable-API-Key": key },
-    body: JSON.stringify({ model: MODEL, prompt }),
+    body: JSON.stringify({
+      model: MODEL,
+      prompt,
+      size: "1024x1024",
+      quality: "medium",
+      n: 1,
+    }),
   });
 
   if (!response.ok) {

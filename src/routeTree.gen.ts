@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as ImagesRouteImport } from './routes/images'
 import { Route as PlansRouteImport } from './routes/plans'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
@@ -24,6 +25,11 @@ const IndexRoute = IndexRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ImagesRoute = ImagesRouteImport.update({
+  id: '/images',
+  path: '/images',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PlansRoute = PlansRouteImport.update({
@@ -50,6 +56,7 @@ const CIdRoute = CIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/images': typeof ImagesRoute
   '/plans': typeof PlansRoute
   '/settings': typeof SettingsRoute
   '/api/chat': typeof ApiChatRoute
@@ -58,6 +65,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/images': typeof ImagesRoute
   '/plans': typeof PlansRoute
   '/settings': typeof SettingsRoute
   '/api/chat': typeof ApiChatRoute
@@ -67,6 +75,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/images': typeof ImagesRoute
   '/plans': typeof PlansRoute
   '/settings': typeof SettingsRoute
   '/api/chat': typeof ApiChatRoute
@@ -74,16 +83,26 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/plans' | '/settings' | '/api/chat' | '/c/$id'
+  fullPaths:
+    '/' | '/auth' | '/images' | '/plans' | '/settings' | '/api/chat' | '/c/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/plans' | '/settings' | '/api/chat' | '/c/$id'
+  to:
+    '/' | '/auth' | '/images' | '/plans' | '/settings' | '/api/chat' | '/c/$id'
   id:
-    '__root__' | '/' | '/auth' | '/plans' | '/settings' | '/api/chat' | '/c/$id'
+    | '__root__'
+    | '/'
+    | '/auth'
+    | '/images'
+    | '/plans'
+    | '/settings'
+    | '/api/chat'
+    | '/c/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthRoute: typeof AuthRoute
+  ImagesRoute: typeof ImagesRoute
   PlansRoute: typeof PlansRoute
   SettingsRoute: typeof SettingsRoute
   ApiChatRoute: typeof ApiChatRoute
@@ -104,6 +123,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/images': {
+      id: '/images'
+      path: '/images'
+      fullPath: '/images'
+      preLoaderRoute: typeof ImagesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/plans': {
@@ -140,6 +166,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRoute: AuthRoute,
+  ImagesRoute: ImagesRoute,
   PlansRoute: PlansRoute,
   SettingsRoute: SettingsRoute,
   ApiChatRoute: ApiChatRoute,

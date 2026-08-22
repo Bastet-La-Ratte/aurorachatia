@@ -2,9 +2,23 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { consumeQuota } from "@/lib/quota.server";
 import type { GenerateImageResult } from "@/lib/images.functions";
 
+import { IMAGE_GENERATORS, type ImageGenerator } from "@/lib/image-models";
+
 const BUCKET = "ai-images";
-const MODEL = "openai/gpt-image-2";
 const TEN_YEARS = 60 * 60 * 24 * 365 * 10;
+
+function requestBody(generator: ImageGenerator, prompt: string) {
+  const model = IMAGE_GENERATORS[generator].id;
+  if (generator === "gemini") {
+    return {
+      model,
+      messages: [{ role: "user", content: prompt }],
+      modalities: ["image", "text"],
+    };
+  }
+  return { model, prompt, size: "1024x1024", quality: "medium", n: 1 };
+}
+
 
 function decodeBase64(base64: string): Uint8Array {
   const binary = atob(base64);
@@ -16,6 +30,7 @@ function decodeBase64(base64: string): Uint8Array {
 export async function runImageGeneration(
   userId: string,
   prompt: string,
+  generator: ImageGenerator = "gpt-image",
 ): Promise<GenerateImageResult> {
   const key = process.env["LOVABLE_API_KEY"];
   if (!key) return { ok: false, reason: "error", message: "Configuration IA manquante." };
@@ -32,13 +47,7 @@ export async function runImageGeneration(
   const response = await fetch("https://ai.gateway.lovable.dev/v1/images/generations", {
     method: "POST",
     headers: { "content-type": "application/json", "Lovable-API-Key": key },
-    body: JSON.stringify({
-      model: MODEL,
-      prompt,
-      size: "1024x1024",
-      quality: "medium",
-      n: 1,
-    }),
+    body: JSON.stringify(requestBody(generator, prompt)),
   });
 
   if (!response.ok) {

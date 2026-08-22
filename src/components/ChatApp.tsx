@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import {
   Image as ImageIcon,
+  Images,
   LogOut,
   MessageSquarePlus,
   PanelLeft,
@@ -31,6 +32,13 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { getProfile, getUsage } from "@/lib/account-db";
 import {
@@ -41,6 +49,12 @@ import {
   renameConversation,
   saveMessage,
 } from "@/lib/chat-db";
+import {
+  DEFAULT_IMAGE_GENERATOR,
+  IMAGE_GENERATORS,
+  IMAGE_GENERATOR_ORDER,
+  type ImageGenerator,
+} from "@/lib/image-models";
 import { generateImage } from "@/lib/images.functions";
 import { formatQuota, PLANS } from "@/lib/plans";
 import { cn } from "@/lib/utils";
@@ -69,6 +83,7 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
   const [input, setInput] = useState("");
   const [imageMode, setImageMode] = useState(false);
   const [imagePending, setImagePending] = useState(false);
+  const [generator, setGenerator] = useState<ImageGenerator>(DEFAULT_IMAGE_GENERATOR);
   const createImage = useServerFn(generateImage);
 
   const conversations = useQuery({ queryKey: ["conversations"], queryFn: listConversations });
@@ -169,7 +184,7 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
       ]);
       setImagePending(true);
       try {
-        const result = await createImage({ data: { prompt: text } });
+        const result = await createImage({ data: { prompt: text, generator } });
         if (!result.ok) {
           toast.error(result.message);
           return;
@@ -187,6 +202,7 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
         ]);
         await titleIfFirst();
         await queryClient.invalidateQueries({ queryKey: ["usage"] });
+        await queryClient.invalidateQueries({ queryKey: ["gallery"] });
       } catch {
         toast.error("La génération d'image a échoué.");
       } finally {
@@ -279,6 +295,12 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
             </Link>
           )}
           <Button variant="ghost" className="w-full justify-start gap-2" asChild>
+            <Link to="/images" onClick={() => setSidebarOpen(false)}>
+              <Images />
+              Galerie d'images
+            </Link>
+          </Button>
+          <Button variant="ghost" className="w-full justify-start gap-2" asChild>
             <Link to="/settings" onClick={() => setSidebarOpen(false)}>
               <Settings />
               Paramètres du compte
@@ -335,6 +357,7 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
                 <Message from={message.role} key={message.id}>
                   <MessageContent
                     className={cn(
+                      "[&_img]:w-full [&_img]:max-w-md [&_img]:rounded-xl [&_img]:border [&_img]:border-border",
                       message.role === "assistant" && "bg-transparent px-0 text-foreground",
                     )}
                   >
@@ -358,18 +381,42 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
                 onChange={(event) => setInput(event.target.value)}
                 placeholder={imageMode ? "Décris l'image à générer…" : "Écris ton message…"}
               />
-              <PromptInputFooter className="justify-between">
-                <Button
-                  type="button"
-                  variant={imageMode ? "default" : "ghost"}
-                  size="sm"
-                  className="gap-2"
-                  aria-pressed={imageMode}
-                  onClick={() => setImageMode((value) => !value)}
-                >
-                  <ImageIcon />
-                  Image
-                </Button>
+              <PromptInputFooter className="justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Button
+                    type="button"
+                    variant={imageMode ? "default" : "ghost"}
+                    size="sm"
+                    className="gap-2"
+                    aria-pressed={imageMode}
+                    onClick={() => setImageMode((value) => !value)}
+                  >
+                    <ImageIcon />
+                    Image
+                  </Button>
+                  {imageMode && (
+                    <Select
+                      value={generator}
+                      onValueChange={(value) => setGenerator(value as ImageGenerator)}
+                    >
+                      <SelectTrigger className="h-8 w-[170px] text-xs" aria-label="Générateur d'images">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {IMAGE_GENERATOR_ORDER.map((key) => (
+                          <SelectItem key={key} value={key}>
+                            <span className="flex flex-col">
+                              <span>{IMAGE_GENERATORS[key].label}</span>
+                              <span className="text-xs text-muted-foreground">
+                                {IMAGE_GENERATORS[key].hint}
+                              </span>
+                            </span>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                </div>
                 <PromptInputSubmit
                   status={imagePending ? "submitted" : status}
                   disabled={(!input.trim() && !busy) || imagePending}

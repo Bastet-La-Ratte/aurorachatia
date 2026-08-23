@@ -12,7 +12,7 @@ import {
   Settings,
   Trash2,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import logo from "@/assets/logo.png";
@@ -83,8 +83,26 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
   const [input, setInput] = useState("");
   const [imageMode, setImageMode] = useState(false);
   const [imagePending, setImagePending] = useState(false);
+  const [imageProgress, setImageProgress] = useState(0);
+  const progressTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const [generator, setGenerator] = useState<ImageGenerator>(DEFAULT_IMAGE_GENERATOR);
   const createImage = useServerFn(generateImage);
+
+  const stopProgress = () => {
+    if (progressTimer.current) clearInterval(progressTimer.current);
+    progressTimer.current = null;
+  };
+
+  const startProgress = () => {
+    stopProgress();
+    setImageProgress(2);
+    progressTimer.current = setInterval(() => {
+      setImageProgress((value) => (value >= 95 ? 95 : value + Math.max(0.4, (96 - value) / 22)));
+    }, 220);
+  };
+
+  useEffect(() => stopProgress, []);
+
 
   const conversations = useQuery({ queryKey: ["conversations"], queryFn: listConversations });
   const profile = useQuery({ queryKey: ["profile"], queryFn: getProfile });
@@ -183,12 +201,15 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
         },
       ]);
       setImagePending(true);
+      startProgress();
       try {
         const result = await createImage({ data: { prompt: text, generator } });
         if (!result.ok) {
           toast.error(result.message);
           return;
         }
+        stopProgress();
+        setImageProgress(100);
         const markdown = `![${text.replace(/[[\]]/g, "")}](${result.url})`;
         await persist("user", text);
         await persist("assistant", markdown);
@@ -206,8 +227,11 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
       } catch {
         toast.error("La génération d'image a échoué.");
       } finally {
+        stopProgress();
         setImagePending(false);
+        setImageProgress(0);
       }
+
       return;
     }
 

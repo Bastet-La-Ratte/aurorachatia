@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/useAuth";
-import { lovable } from "@/integrations/lovable/index";
+
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/auth")({
@@ -57,19 +57,8 @@ function AuthPage() {
     }
   };
 
-  const google = async () => {
-    setBusy(true);
-    const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin,
-    });
-    if (result.error) {
-      toast.error("Connexion Google impossible pour le moment.");
-      setBusy(false);
-      return;
-    }
-    if (result.redirected) return;
-    navigate({ to: "/", replace: true });
-  };
+
+
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
@@ -113,16 +102,6 @@ function AuthPage() {
               {mode === "signup" ? "Créer mon compte" : "Se connecter"}
             </Button>
           </form>
-
-          <div className="my-4 flex items-center gap-3 text-xs text-muted-foreground">
-            <span className="h-px flex-1 bg-border" />
-            ou
-            <span className="h-px flex-1 bg-border" />
-          </div>
-
-          <Button variant="outline" className="w-full" onClick={google} disabled={busy}>
-            Continuer avec Google
-          </Button>
 
           <p className="mt-5 text-center text-sm text-muted-foreground">
             {mode === "signup" ? "Déjà un compte ?" : "Pas encore de compte ?"}{" "}

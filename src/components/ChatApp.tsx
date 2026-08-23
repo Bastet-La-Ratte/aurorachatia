@@ -83,8 +83,26 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
   const [input, setInput] = useState("");
   const [imageMode, setImageMode] = useState(false);
   const [imagePending, setImagePending] = useState(false);
+  const [imageProgress, setImageProgress] = useState(0);
+  const progressTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const [generator, setGenerator] = useState<ImageGenerator>(DEFAULT_IMAGE_GENERATOR);
   const createImage = useServerFn(generateImage);
+
+  const stopProgress = () => {
+    if (progressTimer.current) clearInterval(progressTimer.current);
+    progressTimer.current = null;
+  };
+
+  const startProgress = () => {
+    stopProgress();
+    setImageProgress(2);
+    progressTimer.current = setInterval(() => {
+      setImageProgress((value) => (value >= 95 ? 95 : value + Math.max(0.4, (96 - value) / 22)));
+    }, 220);
+  };
+
+  useEffect(() => stopProgress, []);
+
 
   const conversations = useQuery({ queryKey: ["conversations"], queryFn: listConversations });
   const profile = useQuery({ queryKey: ["profile"], queryFn: getProfile });

@@ -201,12 +201,15 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
         },
       ]);
       setImagePending(true);
+      startProgress();
       try {
         const result = await createImage({ data: { prompt: text, generator } });
         if (!result.ok) {
           toast.error(result.message);
           return;
         }
+        stopProgress();
+        setImageProgress(100);
         const markdown = `![${text.replace(/[[\]]/g, "")}](${result.url})`;
         await persist("user", text);
         await persist("assistant", markdown);
@@ -224,8 +227,11 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
       } catch {
         toast.error("La génération d'image a échoué.");
       } finally {
+        stopProgress();
         setImagePending(false);
+        setImageProgress(0);
       }
+
       return;
     }
 

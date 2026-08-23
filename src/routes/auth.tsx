@@ -114,16 +114,6 @@ function AuthPage() {
             </Button>
           </form>
 
-          <div className="my-4 flex items-center gap-3 text-xs text-muted-foreground">
-            <span className="h-px flex-1 bg-border" />
-            ou
-            <span className="h-px flex-1 bg-border" />
-          </div>
-
-          <Button variant="outline" className="w-full" onClick={google} disabled={busy}>
-            Continuer avec Google
-          </Button>
-
           <p className="mt-5 text-center text-sm text-muted-foreground">
             {mode === "signup" ? "Déjà un compte ?" : "Pas encore de compte ?"}{" "}
             <button

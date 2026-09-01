@@ -111,11 +111,17 @@ function ImagesPage() {
                 className="max-h-[70vh] w-full rounded-lg object-contain"
               />
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" asChild>
-                  <a href={active.url} download target="_blank" rel="noreferrer">
-                    <Download />
-                    Télécharger
-                  </a>
+                <Button
+                  size="sm"
+                  onClick={() =>
+                    downloadImage(
+                      active.url,
+                      `aurora-${active.prompt.slice(0, 40).replace(/\s+/g, "-")}.png`,
+                    ).catch(() => toast.error("Téléchargement impossible."))
+                  }
+                >
+                  <Download />
+                  Télécharger
                 </Button>
                 <Button size="sm" variant="ghost" asChild>
                   <Link to="/c/$id" params={{ id: active.conversationId }}>

@@ -192,6 +192,11 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
     };
 
     if (imageMode) {
+      if (text.length > 4000) {
+        toast.error("Description trop longue pour une image (4000 caractères max).");
+        setInput(text);
+        return;
+      }
       setMessages([
         ...messages,
         {

@@ -76,6 +76,16 @@ function textOf(message: UIMessage): string {
     .trim();
 }
 
+const IMAGE_MARKDOWN = /^!\[([^\]]*)\]\((\S+)\)$/;
+
+function parseImageMarkdown(text: string): { alt: string; url: string } | null {
+  const match = IMAGE_MARKDOWN.exec(text.trim());
+  if (!match) return null;
+  return { alt: (match[1] || "Image générée").trim(), url: match[2] as string };
+}
+
+
+
 export function ChatApp({ conversationId }: { conversationId: string }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -215,7 +225,7 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
         }
         stopProgress();
         setImageProgress(100);
-        const markdown = `![${text.replace(/[[\]]/g, "")}](${result.url})`;
+        const markdown = `![${text.replace(/[[\]]/g, "").replace(/\s+/g, " ").trim()}](${result.url})`;
         await persist("user", text);
         await persist("assistant", markdown);
         setMessages((previous) => [
@@ -382,18 +392,36 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
                 description="Code, rédaction, idées, explications — messages illimités."
               />
             ) : (
-              messages.map((message) => (
-                <Message from={message.role} key={message.id}>
-                  <MessageContent
-                    className={cn(
-                      "[&_img]:w-full [&_img]:max-w-md [&_img]:rounded-xl [&_img]:border [&_img]:border-border",
-                      message.role === "assistant" && "bg-transparent px-0 text-foreground",
-                    )}
-                  >
-                    <MessageResponse>{textOf(message)}</MessageResponse>
-                  </MessageContent>
-                </Message>
-              ))
+              messages.map((message) => {
+                const text = textOf(message);
+                const image = parseImageMarkdown(text);
+                return (
+                  <Message from={message.role} key={message.id}>
+                    <MessageContent
+                      className={cn(
+                        "[&_img]:w-full [&_img]:max-w-md [&_img]:rounded-xl [&_img]:border [&_img]:border-border",
+                        message.role === "assistant" && "bg-transparent px-0 text-foreground",
+                      )}
+                    >
+                      {image ? (
+                        <figure className="space-y-2">
+                          <img
+                            src={image.url}
+                            alt={image.alt}
+                            loading="lazy"
+                            className="w-full max-w-md rounded-xl border border-border"
+                          />
+                          <figcaption className="max-w-md text-xs text-muted-foreground">
+                            {image.alt}
+                          </figcaption>
+                        </figure>
+                      ) : (
+                        <MessageResponse>{text}</MessageResponse>
+                      )}
+                    </MessageContent>
+                  </Message>
+                );
+              })
             )}
             {status === "submitted" && <Shimmer className="text-sm">Réflexion…</Shimmer>}
             {imagePending && (

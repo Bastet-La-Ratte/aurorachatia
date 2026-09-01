@@ -2,11 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Download, ImageOff } from "lucide-react";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/hooks/useAuth";
+import { downloadImage } from "@/lib/download-image";
 import { listGalleryImages, type GalleryImage } from "@/lib/images-db";
 
 export const Route = createFileRoute("/images")({
@@ -109,11 +111,17 @@ function ImagesPage() {
                 className="max-h-[70vh] w-full rounded-lg object-contain"
               />
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" asChild>
-                  <a href={active.url} download target="_blank" rel="noreferrer">
-                    <Download />
-                    Télécharger
-                  </a>
+                <Button
+                  size="sm"
+                  onClick={() =>
+                    downloadImage(
+                      active.url,
+                      `aurora-${active.prompt.slice(0, 40).replace(/\s+/g, "-")}.png`,
+                    ).catch(() => toast.error("Téléchargement impossible."))
+                  }
+                >
+                  <Download />
+                  Télécharger
                 </Button>
                 <Button size="sm" variant="ghost" asChild>
                   <Link to="/c/$id" params={{ id: active.conversationId }}>

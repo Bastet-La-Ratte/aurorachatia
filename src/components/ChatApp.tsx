@@ -4,6 +4,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import {
+  Download,
   Image as ImageIcon,
   Images,
   LogOut,
@@ -49,6 +50,7 @@ import {
   renameConversation,
   saveMessage,
 } from "@/lib/chat-db";
+import { downloadImage } from "@/lib/download-image";
 import {
   DEFAULT_IMAGE_GENERATOR,
   IMAGE_GENERATORS,
@@ -411,8 +413,21 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
                             loading="lazy"
                             className="w-full max-w-md rounded-xl border border-border"
                           />
-                          <figcaption className="max-w-md text-xs text-muted-foreground">
-                            {image.alt}
+                          <figcaption className="flex max-w-md items-center justify-between gap-2 text-xs text-muted-foreground">
+                            <span className="line-clamp-2">{image.alt}</span>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label="Télécharger l'image"
+                              onClick={() =>
+                                downloadImage(image.url, `aurora-${image.alt.slice(0, 40).replace(/\s+/g, "-")}.png`).catch(() =>
+                                  toast.error("Téléchargement impossible.")
+                                )
+                              }
+                            >
+                              <Download className="size-4" />
+                            </Button>
                           </figcaption>
                         </figure>
                       ) : (

@@ -382,18 +382,36 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
                 description="Code, rédaction, idées, explications — messages illimités."
               />
             ) : (
-              messages.map((message) => (
-                <Message from={message.role} key={message.id}>
-                  <MessageContent
-                    className={cn(
-                      "[&_img]:w-full [&_img]:max-w-md [&_img]:rounded-xl [&_img]:border [&_img]:border-border",
-                      message.role === "assistant" && "bg-transparent px-0 text-foreground",
-                    )}
-                  >
-                    <MessageResponse>{textOf(message)}</MessageResponse>
-                  </MessageContent>
-                </Message>
-              ))
+              messages.map((message) => {
+                const text = textOf(message);
+                const image = parseImageMarkdown(text);
+                return (
+                  <Message from={message.role} key={message.id}>
+                    <MessageContent
+                      className={cn(
+                        "[&_img]:w-full [&_img]:max-w-md [&_img]:rounded-xl [&_img]:border [&_img]:border-border",
+                        message.role === "assistant" && "bg-transparent px-0 text-foreground",
+                      )}
+                    >
+                      {image ? (
+                        <figure className="space-y-2">
+                          <img
+                            src={image.url}
+                            alt={image.alt}
+                            loading="lazy"
+                            className="w-full max-w-md rounded-xl border border-border"
+                          />
+                          <figcaption className="max-w-md text-xs text-muted-foreground">
+                            {image.alt}
+                          </figcaption>
+                        </figure>
+                      ) : (
+                        <MessageResponse>{text}</MessageResponse>
+                      )}
+                    </MessageContent>
+                  </Message>
+                );
+              })
             )}
             {status === "submitted" && <Shimmer className="text-sm">Réflexion…</Shimmer>}
             {imagePending && (

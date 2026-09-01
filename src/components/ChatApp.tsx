@@ -76,6 +76,16 @@ function textOf(message: UIMessage): string {
     .trim();
 }
 
+const IMAGE_MARKDOWN = /^!\[([^\]]*)\]\((\S+)\)$/;
+
+function parseImageMarkdown(text: string): { alt: string; url: string } | null {
+  const match = IMAGE_MARKDOWN.exec(text.trim());
+  if (!match) return null;
+  return { alt: (match[1] || "Image générée").trim(), url: match[2] as string };
+}
+
+
+
 export function ChatApp({ conversationId }: { conversationId: string }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();

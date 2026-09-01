@@ -3,7 +3,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 const InputSchema = z.object({
-  prompt: z.string().min(3).max(2000),
+  // Trim then hard-cap so an over-long prompt is truncated instead of throwing.
+  prompt: z
+    .string()
+    .min(3)
+    .transform((value) => value.trim().slice(0, 4000)),
   generator: z.enum(["gpt-image", "gpt-image-mini", "gemini"]).default("gpt-image"),
 });
 

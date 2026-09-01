@@ -4,6 +4,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import {
+  Download,
   Image as ImageIcon,
   Images,
   LogOut,
@@ -49,6 +50,7 @@ import {
   renameConversation,
   saveMessage,
 } from "@/lib/chat-db";
+import { downloadImage } from "@/lib/download-image";
 import {
   DEFAULT_IMAGE_GENERATOR,
   IMAGE_GENERATORS,

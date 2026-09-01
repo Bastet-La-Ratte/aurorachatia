@@ -391,7 +391,33 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
               ))
             )}
             {status === "submitted" && <Shimmer className="text-sm">Réflexion…</Shimmer>}
-            {imagePending && <Shimmer className="text-sm">Création de l'image…</Shimmer>}
+            {imagePending && (
+              <div className="w-full max-w-md space-y-2 rounded-xl border border-border bg-card p-4">
+                <div className="flex items-center justify-between text-sm">
+                  <Shimmer className="text-sm">Création de l'image…</Shimmer>
+                  <span
+                    className="font-display text-sm font-semibold tabular-nums text-primary"
+                    aria-live="polite"
+                  >
+                    {Math.round(imageProgress)} %
+                  </span>
+                </div>
+                <div
+                  className="h-2 w-full overflow-hidden rounded-full bg-muted"
+                  role="progressbar"
+                  aria-valuenow={Math.round(imageProgress)}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label="Progression de la génération d'image"
+                >
+                  <div
+                    className="h-full rounded-full bg-primary transition-[width] duration-200"
+                    style={{ width: `${imageProgress}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
 
           </ConversationContent>
           <ConversationScrollButton />

@@ -215,7 +215,7 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
         }
         stopProgress();
         setImageProgress(100);
-        const markdown = `![${text.replace(/[[\]]/g, "")}](${result.url})`;
+        const markdown = `![${text.replace(/[[\]]/g, "").replace(/\s+/g, " ").trim()}](${result.url})`;
         await persist("user", text);
         await persist("assistant", markdown);
         setMessages((previous) => [

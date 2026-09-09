@@ -443,8 +443,10 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
               />
             ) : (
               messages.map((message) => {
-                const text = textOf(message);
+                const split = splitAttachments(textOf(message));
+                const text = split.text;
                 const image = parseImageMarkdown(text);
+                const files = [...split.files, ...toolAttachments(message)];
                 return (
                   <Message from={message.role} key={message.id}>
                     <MessageContent

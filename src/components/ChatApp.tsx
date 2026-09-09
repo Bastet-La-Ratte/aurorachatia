@@ -481,7 +481,40 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
                           </figcaption>
                         </figure>
                       ) : (
-                        <MessageResponse>{text}</MessageResponse>
+                        text && <MessageResponse>{text}</MessageResponse>
+                      )}
+                      {files.length > 0 && (
+                        <div className={cn("space-y-2", text && "mt-3")}>
+                          {files.map((file) => (
+                            <div
+                              key={file.url}
+                              className="flex max-w-md items-center gap-3 rounded-xl border border-border bg-card p-3"
+                            >
+                              <FileText className="size-5 shrink-0 text-primary" />
+                              <span className="min-w-0 flex-1 truncate text-sm">
+                                {file.filename}
+                                {file.size ? (
+                                  <span className="ml-2 text-xs text-muted-foreground">
+                                    {formatSize(file.size)}
+                                  </span>
+                                ) : null}
+                              </span>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={`Télécharger ${file.filename}`}
+                                onClick={() =>
+                                  downloadImage(file.url, file.filename).catch(() =>
+                                    toast.error("Téléchargement impossible."),
+                                  )
+                                }
+                              >
+                                <Download className="size-4" />
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
                       )}
                     </MessageContent>
                   </Message>

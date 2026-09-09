@@ -190,7 +190,13 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
       toast.error(message);
     },
     onFinish: async ({ message }) => {
-      const content = textOf(message);
+      const attachments = toolAttachments(message);
+      const content = [
+        textOf(message),
+        ...attachments.map((file) => `[file:${file.filename}](${file.url})`),
+      ]
+        .filter(Boolean)
+        .join("\n\n");
       if (!content) return;
       try {
         await saveMessage(conversationId, "assistant", content);

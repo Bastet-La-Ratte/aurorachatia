@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import {
   Download,
+  FileText,
   Image as ImageIcon,
   Images,
   LogOut,
@@ -86,6 +87,48 @@ function parseImageMarkdown(text: string): { alt: string; url: string } | null {
   return { alt: (match[1] || "Image générée").trim(), url: match[2] as string };
 }
 
+type FileAttachment = { filename: string; url: string; size?: number | undefined };
+
+const FILE_MARKDOWN = /^\[file:([^\]]+)\]\((\S+)\)$/;
+
+/** Extracts persisted `[file:name](url)` lines, returning the remaining text. */
+function splitAttachments(text: string): { text: string; files: FileAttachment[] } {
+  const files: FileAttachment[] = [];
+  const kept = text
+    .split("\n")
+    .filter((line) => {
+      const match = FILE_MARKDOWN.exec(line.trim());
+      if (!match) return true;
+      files.push({ filename: match[1]!.trim(), url: match[2]! });
+      return false;
+    })
+    .join("\n")
+    .trim();
+  return { text: kept, files };
+}
+
+/** Files created by the AI tool during this live stream. */
+function toolAttachments(message: UIMessage): FileAttachment[] {
+  return message.parts.flatMap((part) => {
+    const candidate = part as {
+      type: string;
+      state?: string;
+      output?: { ok?: boolean; url?: string; filename?: string; size?: number };
+    };
+    if (candidate.type !== "tool-create_file") return [];
+    const output = candidate.output;
+    if (!output?.ok || !output.url || !output.filename) return [];
+    return [{ filename: output.filename, url: output.url, size: output.size }];
+  });
+}
+
+function formatSize(bytes?: number): string {
+  if (!bytes) return "";
+  if (bytes < 1024) return `${bytes} o`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} Ko`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`;
+}
+
 
 
 export function ChatApp({ conversationId }: { conversationId: string }) {
@@ -148,7 +191,13 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
       toast.error(message);
     },
     onFinish: async ({ message }) => {
-      const content = textOf(message);
+      const attachments = toolAttachments(message);
+      const content = [
+        textOf(message),
+        ...attachments.map((file) => `[file:${file.filename}](${file.url})`),
+      ]
+        .filter(Boolean)
+        .join("\n\n");
       if (!content) return;
       try {
         await saveMessage(conversationId, "assistant", content);
@@ -395,8 +444,10 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
               />
             ) : (
               messages.map((message) => {
-                const text = textOf(message);
+                const split = splitAttachments(textOf(message));
+                const text = split.text;
                 const image = parseImageMarkdown(text);
+                const files = [...split.files, ...toolAttachments(message)];
                 return (
                   <Message from={message.role} key={message.id}>
                     <MessageContent
@@ -431,7 +482,40 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
                           </figcaption>
                         </figure>
                       ) : (
-                        <MessageResponse>{text}</MessageResponse>
+                        text && <MessageResponse>{text}</MessageResponse>
+                      )}
+                      {files.length > 0 && (
+                        <div className={cn("space-y-2", text && "mt-3")}>
+                          {files.map((file) => (
+                            <div
+                              key={file.url}
+                              className="flex max-w-md items-center gap-3 rounded-xl border border-border bg-card p-3"
+                            >
+                              <FileText className="size-5 shrink-0 text-primary" />
+                              <span className="min-w-0 flex-1 truncate text-sm">
+                                {file.filename}
+                                {file.size ? (
+                                  <span className="ml-2 text-xs text-muted-foreground">
+                                    {formatSize(file.size)}
+                                  </span>
+                                ) : null}
+                              </span>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={`Télécharger ${file.filename}`}
+                                onClick={() =>
+                                  downloadImage(file.url, file.filename).catch(() =>
+                                    toast.error("Téléchargement impossible."),
+                                  )
+                                }
+                              >
+                                <Download className="size-4" />
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
                       )}
                     </MessageContent>
                   </Message>

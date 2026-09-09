@@ -86,6 +86,48 @@ function parseImageMarkdown(text: string): { alt: string; url: string } | null {
   return { alt: (match[1] || "Image générée").trim(), url: match[2] as string };
 }
 
+type FileAttachment = { filename: string; url: string; size?: number };
+
+const FILE_MARKDOWN = /^\[file:([^\]]+)\]\((\S+)\)$/;
+
+/** Extracts persisted `[file:name](url)` lines, returning the remaining text. */
+function splitAttachments(text: string): { text: string; files: FileAttachment[] } {
+  const files: FileAttachment[] = [];
+  const kept = text
+    .split("\n")
+    .filter((line) => {
+      const match = FILE_MARKDOWN.exec(line.trim());
+      if (!match) return true;
+      files.push({ filename: match[1]!.trim(), url: match[2]! });
+      return false;
+    })
+    .join("\n")
+    .trim();
+  return { text: kept, files };
+}
+
+/** Files created by the AI tool during this live stream. */
+function toolAttachments(message: UIMessage): FileAttachment[] {
+  return message.parts.flatMap((part) => {
+    const candidate = part as {
+      type: string;
+      state?: string;
+      output?: { ok?: boolean; url?: string; filename?: string; size?: number };
+    };
+    if (candidate.type !== "tool-create_file") return [];
+    const output = candidate.output;
+    if (!output?.ok || !output.url || !output.filename) return [];
+    return [{ filename: output.filename, url: output.url, size: output.size }];
+  });
+}
+
+function formatSize(bytes?: number): string {
+  if (!bytes) return "";
+  if (bytes < 1024) return `${bytes} o`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} Ko`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`;
+}
+
 
 
 export function ChatApp({ conversationId }: { conversationId: string }) {

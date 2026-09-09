@@ -87,7 +87,7 @@ function parseImageMarkdown(text: string): { alt: string; url: string } | null {
   return { alt: (match[1] || "Image générée").trim(), url: match[2] as string };
 }
 
-type FileAttachment = { filename: string; url: string; size?: number };
+type FileAttachment = { filename: string; url: string; size?: number | undefined };
 
 const FILE_MARKDOWN = /^\[file:([^\]]+)\]\((\S+)\)$/;
 

@@ -164,6 +164,58 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
   const progressTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const [generator, setGenerator] = useState<ImageGenerator>(DEFAULT_IMAGE_GENERATOR);
   const createImage = useServerFn(generateImage);
+  const sendUpload = useServerFn(uploadForAi);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [pending, setPending] = useState<PendingUpload[]>([]);
+  const [uploading, setUploading] = useState(false);
+
+  const attachFiles = async (list: FileList | null) => {
+    if (!list?.length) return;
+    setUploading(true);
+    try {
+      for (const file of Array.from(list).slice(0, 5)) {
+        try {
+          const base64 = await readAsBase64(file);
+          const result = await sendUpload({
+            data: {
+              filename: file.name,
+              mediaType: file.type || "application/octet-stream",
+              data: base64,
+            },
+          });
+          if (!result.ok) {
+            toast.error(result.message);
+            continue;
+          }
+          const id = crypto.randomUUID();
+          setPending((previous) => [
+            ...previous,
+            result.kind === "text"
+              ? {
+                  id,
+                  filename: result.filename,
+                  kind: "text",
+                  text: result.text,
+                  truncated: result.truncated,
+                }
+              : {
+                  id,
+                  filename: result.filename,
+                  kind: "file",
+                  mediaType: result.mediaType,
+                  dataUrl: result.dataUrl,
+                },
+          ]);
+        } catch {
+          toast.error(`Impossible de lire ${file.name}.`);
+        }
+      }
+      await queryClient.invalidateQueries({ queryKey: ["usage"] });
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
 
   const stopProgress = () => {
     if (progressTimer.current) clearInterval(progressTimer.current);

@@ -132,6 +132,25 @@ function formatSize(bytes?: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`;
 }
 
+/** A file the user attached, already checked and read by the server. */
+type PendingUpload = { id: string; filename: string } & (
+  | { kind: "text"; text: string; truncated: boolean }
+  | { kind: "file"; mediaType: string; dataUrl: string }
+);
+
+/** Reads a browser file as raw base64 (without the data URL prefix). */
+function readAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("read failed"));
+    reader.onload = () => {
+      const result = String(reader.result);
+      resolve(result.slice(result.indexOf(",") + 1));
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 
 
 export function ChatApp({ conversationId }: { conversationId: string }) {

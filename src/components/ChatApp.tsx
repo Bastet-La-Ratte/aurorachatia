@@ -307,7 +307,7 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
   const submit = async (message: PromptInputMessage, event: React.FormEvent) => {
     event.preventDefault();
     const text = (message.text || input).trim();
-    if (!text || busy || imagePending) return;
+    if ((!text && pending.length === 0) || busy || imagePending || uploading) return;
     setInput("");
 
     const isFirst = messages.length === 0;
@@ -375,8 +375,44 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
       return;
     }
 
-    sendMessage({ text });
-    await persist("user", text);
+    const attached = pending;
+    setPending([]);
+
+    const documents = attached
+      .filter((item) => item.kind === "text")
+      .map((item) =>
+        item.kind === "text"
+          ? `Fichier joint « ${item.filename} »${item.truncated ? " (contenu tronqué)" : ""} :\n\`\`\`\n${item.text}\n\`\`\``
+          : "",
+      )
+      .join("\n\n");
+
+    const mediaFiles = attached.flatMap((item) =>
+      item.kind === "file"
+        ? [
+            {
+              type: "file" as const,
+              mediaType: item.mediaType,
+              filename: item.filename,
+              url: item.dataUrl,
+            },
+          ]
+        : [],
+    );
+
+    const prompt = [text || "Analyse le ou les fichiers joints.", documents]
+      .filter(Boolean)
+      .join("\n\n");
+
+    sendMessage(mediaFiles.length > 0 ? { text: prompt, files: mediaFiles } : { text: prompt });
+
+    const noted = [
+      text,
+      ...attached.map((item) => `[joint : ${item.filename}]`),
+    ]
+      .filter(Boolean)
+      .join("\n");
+    await persist("user", noted);
     await titleIfFirst();
   };
 

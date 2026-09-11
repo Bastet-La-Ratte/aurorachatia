@@ -18,7 +18,7 @@ export const Route = createFileRoute("/plans")({
       {
         name: "description",
         content:
-          "Gratuit : 1 000 messages et 1 image par jour. Pro à 4,99 € : 10 000 messages et 50 images. Ultra à 9,99 € : messages et images illimités.",
+          "Gratuit : 1 000 messages, 1 image et 10 fichiers par jour. Pro à 4,99 € : 10 000 messages, 50 images et 200 fichiers. Ultra à 9,99 € : tout en illimité.",
       },
       { property: "og:title", content: "Formules et tarifs — Aurora Chat" },
       {

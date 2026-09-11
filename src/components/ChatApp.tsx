@@ -11,8 +11,10 @@ import {
   LogOut,
   MessageSquarePlus,
   PanelLeft,
+  Paperclip,
   Settings,
   Trash2,
+  X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -60,6 +62,7 @@ import {
 } from "@/lib/image-models";
 import { generateImage } from "@/lib/images.functions";
 import { formatQuota, PLANS } from "@/lib/plans";
+import { uploadForAi } from "@/lib/uploads.functions";
 import { cn } from "@/lib/utils";
 
 
@@ -129,6 +132,25 @@ function formatSize(bytes?: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`;
 }
 
+/** A file the user attached, already checked and read by the server. */
+type PendingUpload = { id: string; filename: string } & (
+  | { kind: "text"; text: string; truncated: boolean }
+  | { kind: "file"; mediaType: string; dataUrl: string }
+);
+
+/** Reads a browser file as raw base64 (without the data URL prefix). */
+function readAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("read failed"));
+    reader.onload = () => {
+      const result = String(reader.result);
+      resolve(result.slice(result.indexOf(",") + 1));
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 
 
 export function ChatApp({ conversationId }: { conversationId: string }) {
@@ -142,6 +164,58 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
   const progressTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const [generator, setGenerator] = useState<ImageGenerator>(DEFAULT_IMAGE_GENERATOR);
   const createImage = useServerFn(generateImage);
+  const sendUpload = useServerFn(uploadForAi);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [pending, setPending] = useState<PendingUpload[]>([]);
+  const [uploading, setUploading] = useState(false);
+
+  const attachFiles = async (list: FileList | null) => {
+    if (!list?.length) return;
+    setUploading(true);
+    try {
+      for (const file of Array.from(list).slice(0, 5)) {
+        try {
+          const base64 = await readAsBase64(file);
+          const result = await sendUpload({
+            data: {
+              filename: file.name,
+              mediaType: file.type || "application/octet-stream",
+              data: base64,
+            },
+          });
+          if (!result.ok) {
+            toast.error(result.message);
+            continue;
+          }
+          const id = crypto.randomUUID();
+          setPending((previous) => [
+            ...previous,
+            result.kind === "text"
+              ? {
+                  id,
+                  filename: result.filename,
+                  kind: "text",
+                  text: result.text,
+                  truncated: result.truncated,
+                }
+              : {
+                  id,
+                  filename: result.filename,
+                  kind: "file",
+                  mediaType: result.mediaType,
+                  dataUrl: result.dataUrl,
+                },
+          ]);
+        } catch {
+          toast.error(`Impossible de lire ${file.name}.`);
+        }
+      }
+      await queryClient.invalidateQueries({ queryKey: ["usage"] });
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
 
   const stopProgress = () => {
     if (progressTimer.current) clearInterval(progressTimer.current);
@@ -233,7 +307,7 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
   const submit = async (message: PromptInputMessage, event: React.FormEvent) => {
     event.preventDefault();
     const text = (message.text || input).trim();
-    if (!text || busy || imagePending) return;
+    if ((!text && pending.length === 0) || busy || imagePending || uploading) return;
     setInput("");
 
     const isFirst = messages.length === 0;
@@ -248,7 +322,7 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
 
     const titleIfFirst = async () => {
       if (!isFirst) return;
-      await renameConversation(conversationId, text).catch(() => undefined);
+      await renameConversation(conversationId, text || "Fichier joint").catch(() => undefined);
       await queryClient.invalidateQueries({ queryKey: ["conversations"] });
     };
 
@@ -301,8 +375,44 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
       return;
     }
 
-    sendMessage({ text });
-    await persist("user", text);
+    const attached = pending;
+    setPending([]);
+
+    const documents = attached
+      .filter((item) => item.kind === "text")
+      .map((item) =>
+        item.kind === "text"
+          ? `Fichier joint « ${item.filename} »${item.truncated ? " (contenu tronqué)" : ""} :\n\`\`\`\n${item.text}\n\`\`\``
+          : "",
+      )
+      .join("\n\n");
+
+    const mediaFiles = attached.flatMap((item) =>
+      item.kind === "file"
+        ? [
+            {
+              type: "file" as const,
+              mediaType: item.mediaType,
+              filename: item.filename,
+              url: item.dataUrl,
+            },
+          ]
+        : [],
+    );
+
+    const prompt = [text || "Analyse le ou les fichiers joints.", documents]
+      .filter(Boolean)
+      .join("\n\n");
+
+    sendMessage(mediaFiles.length > 0 ? { text: prompt, files: mediaFiles } : { text: prompt });
+
+    const noted = [
+      text,
+      ...attached.map((item) => `[joint : ${item.filename}]`),
+    ]
+      .filter(Boolean)
+      .join("\n");
+    await persist("user", noted);
     await titleIfFirst();
   };
 
@@ -380,7 +490,9 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
                 {(usage.data?.messages ?? 0).toLocaleString("fr-FR")}/
                 {formatQuota(PLANS[profile.data.plan].messagesPerDay)} messages ·{" "}
                 {(usage.data?.images ?? 0).toLocaleString("fr-FR")}/
-                {formatQuota(PLANS[profile.data.plan].imagesPerDay)} images
+                {formatQuota(PLANS[profile.data.plan].imagesPerDay)} images ·{" "}
+                {(usage.data?.uploads ?? 0).toLocaleString("fr-FR")}/
+                {formatQuota(PLANS[profile.data.plan].uploadsPerDay)} fichiers
               </span>
             </Link>
           )}
@@ -558,6 +670,30 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
         <div className="border-t border-border bg-background px-4 py-4">
           <div className="mx-auto w-full max-w-3xl">
             <PromptInput onSubmit={submit}>
+              {(pending.length > 0 || uploading) && (
+                <div className="flex flex-wrap gap-2 px-3 pt-3">
+                  {pending.map((item) => (
+                    <span
+                      key={item.id}
+                      className="flex max-w-[220px] items-center gap-2 rounded-lg border border-border bg-muted/60 px-2 py-1 text-xs"
+                    >
+                      <FileText className="size-3.5 shrink-0 text-primary" />
+                      <span className="truncate">{item.filename}</span>
+                      <button
+                        type="button"
+                        aria-label={`Retirer ${item.filename}`}
+                        className="text-muted-foreground hover:text-foreground"
+                        onClick={() =>
+                          setPending((previous) => previous.filter((entry) => entry.id !== item.id))
+                        }
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </span>
+                  ))}
+                  {uploading && <Shimmer className="text-xs">Lecture du fichier…</Shimmer>}
+                </div>
+              )}
               <PromptInputTextarea
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
@@ -565,6 +701,27 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
               />
               <PromptInputFooter className="justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    className="hidden"
+                    aria-hidden="true"
+                    tabIndex={-1}
+                    onChange={(event) => void attachFiles(event.target.files)}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="gap-2"
+                    disabled={imageMode || uploading}
+                    aria-label="Joindre un fichier"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <Paperclip />
+                    Fichier
+                  </Button>
                   <Button
                     type="button"
                     variant={imageMode ? "default" : "ghost"}
@@ -601,11 +758,14 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
                 </div>
                 <PromptInputSubmit
                   status={imagePending ? "submitted" : status}
-                  disabled={(!input.trim() && !busy) || imagePending}
+                  disabled={
+                    (!input.trim() && pending.length === 0 && !busy) || imagePending || uploading
+                  }
                   onClick={busy ? () => stop() : undefined}
                 />
               </PromptInputFooter>
             </PromptInput>
+
 
             <p className="mt-2 text-center text-xs text-muted-foreground">
               Aurora peut se tromper — vérifie les informations importantes.

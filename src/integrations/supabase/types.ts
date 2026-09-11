@@ -43,18 +43,21 @@ export type Database = {
           day: string
           images: number
           messages: number
+          uploads: number
           user_id: string
         }
         Insert: {
           day?: string
           images?: number
           messages?: number
+          uploads?: number
           user_id: string
         }
         Update: {
           day?: string
           images?: number
           messages?: number
+          uploads?: number
           user_id?: string
         }
         Relationships: []

@@ -11,7 +11,7 @@ export type Profile = {
   custom_instructions: string;
 };
 
-export type Usage = { messages: number; images: number };
+export type Usage = { messages: number; images: number; uploads: number };
 
 export async function getProfile(): Promise<Profile> {
   const { data: auth } = await supabase.auth.getUser();
@@ -48,10 +48,10 @@ export async function getUsage(): Promise<Usage> {
   const today = new Date().toISOString().slice(0, 10);
   const { data, error } = await supabase
     .from("daily_usage")
-    .select("messages, images")
+    .select("messages, images, uploads")
     .eq("user_id", auth.user.id)
     .eq("day", today)
     .maybeSingle();
   if (error) throw error;
-  return data ?? { messages: 0, images: 0 };
+  return data ?? { messages: 0, images: 0, uploads: 0 };
 }

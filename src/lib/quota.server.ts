@@ -11,7 +11,7 @@ export type QuotaResult = {
 /** Atomically checks and increments the daily quota for a user. */
 export async function consumeQuota(
   userId: string,
-  kind: "message" | "image",
+  kind: "message" | "image" | "upload",
 ): Promise<QuotaResult> {
   const { data, error } = await supabaseAdmin.rpc("consume_quota", {
     _user_id: userId,

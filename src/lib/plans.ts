@@ -7,6 +7,7 @@ export type PlanInfo = {
   priceNote: string;
   messagesPerDay: number | null;
   imagesPerDay: number | null;
+  uploadsPerDay: number | null;
   features: string[];
 };
 
@@ -18,9 +19,11 @@ export const PLANS: Record<PlanTier, PlanInfo> = {
     priceNote: "pour toujours",
     messagesPerDay: 1000,
     imagesPerDay: 1,
+    uploadsPerDay: 10,
     features: [
       "1 000 messages par jour",
       "1 image générée par jour",
+      "10 fichiers envoyés à l'IA par jour",
       "Historique de discussions sauvegardé",
       "Personnalisation de l'IA",
     ],
@@ -32,9 +35,11 @@ export const PLANS: Record<PlanTier, PlanInfo> = {
     priceNote: "par mois",
     messagesPerDay: 10000,
     imagesPerDay: 50,
+    uploadsPerDay: 200,
     features: [
       "10 000 messages par jour",
       "50 images générées par jour",
+      "200 fichiers envoyés à l'IA par jour",
       "Réponses prioritaires",
       "Personnalisation avancée de l'IA",
     ],
@@ -46,9 +51,11 @@ export const PLANS: Record<PlanTier, PlanInfo> = {
     priceNote: "par mois",
     messagesPerDay: null,
     imagesPerDay: null,
+    uploadsPerDay: null,
     features: [
       "Messages illimités",
       "Images illimitées",
+      "Fichiers envoyés à l'IA illimités",
       "Réponses prioritaires",
       "Toutes les options de personnalisation",
     ],

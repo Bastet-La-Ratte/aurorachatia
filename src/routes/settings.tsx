@@ -94,7 +94,7 @@ function SettingsPage() {
   }
 
   const plan = PLANS[profile.data.plan];
-  const used = usage.data ?? { messages: 0, images: 0 };
+  const used = usage.data ?? { messages: 0, images: 0, uploads: 0 };
 
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-10">
@@ -125,6 +125,11 @@ function SettingsPage() {
         <div className="mt-5 space-y-4">
           <QuotaBar label="Messages aujourd'hui" used={used.messages} limit={plan.messagesPerDay} />
           <QuotaBar label="Images aujourd'hui" used={used.images} limit={plan.imagesPerDay} />
+          <QuotaBar
+            label="Fichiers envoyés aujourd'hui"
+            used={used.uploads}
+            limit={plan.uploadsPerDay}
+          />
         </div>
 
         <Button className="mt-5 w-full" asChild>

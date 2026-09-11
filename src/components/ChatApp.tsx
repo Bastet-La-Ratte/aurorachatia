@@ -322,7 +322,7 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
 
     const titleIfFirst = async () => {
       if (!isFirst) return;
-      await renameConversation(conversationId, text).catch(() => undefined);
+      await renameConversation(conversationId, text || "Fichier joint").catch(() => undefined);
       await queryClient.invalidateQueries({ queryKey: ["conversations"] });
     };
 

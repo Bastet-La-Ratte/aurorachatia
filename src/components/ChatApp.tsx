@@ -490,7 +490,9 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
                 {(usage.data?.messages ?? 0).toLocaleString("fr-FR")}/
                 {formatQuota(PLANS[profile.data.plan].messagesPerDay)} messages ·{" "}
                 {(usage.data?.images ?? 0).toLocaleString("fr-FR")}/
-                {formatQuota(PLANS[profile.data.plan].imagesPerDay)} images
+                {formatQuota(PLANS[profile.data.plan].imagesPerDay)} images ·{" "}
+                {(usage.data?.uploads ?? 0).toLocaleString("fr-FR")}/
+                {formatQuota(PLANS[profile.data.plan].uploadsPerDay)} fichiers
               </span>
             </Link>
           )}
@@ -668,6 +670,30 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
         <div className="border-t border-border bg-background px-4 py-4">
           <div className="mx-auto w-full max-w-3xl">
             <PromptInput onSubmit={submit}>
+              {(pending.length > 0 || uploading) && (
+                <div className="flex flex-wrap gap-2 px-3 pt-3">
+                  {pending.map((item) => (
+                    <span
+                      key={item.id}
+                      className="flex max-w-[220px] items-center gap-2 rounded-lg border border-border bg-muted/60 px-2 py-1 text-xs"
+                    >
+                      <FileText className="size-3.5 shrink-0 text-primary" />
+                      <span className="truncate">{item.filename}</span>
+                      <button
+                        type="button"
+                        aria-label={`Retirer ${item.filename}`}
+                        className="text-muted-foreground hover:text-foreground"
+                        onClick={() =>
+                          setPending((previous) => previous.filter((entry) => entry.id !== item.id))
+                        }
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </span>
+                  ))}
+                  {uploading && <Shimmer className="text-xs">Lecture du fichier…</Shimmer>}
+                </div>
+              )}
               <PromptInputTextarea
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
@@ -675,6 +701,27 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
               />
               <PromptInputFooter className="justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    className="hidden"
+                    aria-hidden="true"
+                    tabIndex={-1}
+                    onChange={(event) => void attachFiles(event.target.files)}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="gap-2"
+                    disabled={imageMode || uploading}
+                    aria-label="Joindre un fichier"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <Paperclip />
+                    Fichier
+                  </Button>
                   <Button
                     type="button"
                     variant={imageMode ? "default" : "ghost"}
@@ -711,11 +758,14 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
                 </div>
                 <PromptInputSubmit
                   status={imagePending ? "submitted" : status}
-                  disabled={(!input.trim() && !busy) || imagePending}
+                  disabled={
+                    (!input.trim() && pending.length === 0 && !busy) || imagePending || uploading
+                  }
                   onClick={busy ? () => stop() : undefined}
                 />
               </PromptInputFooter>
             </PromptInput>
+
 
             <p className="mt-2 text-center text-xs text-muted-foreground">
               Aurora peut se tromper — vérifie les informations importantes.

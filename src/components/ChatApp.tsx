@@ -11,8 +11,10 @@ import {
   LogOut,
   MessageSquarePlus,
   PanelLeft,
+  Paperclip,
   Settings,
   Trash2,
+  X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -60,6 +62,7 @@ import {
 } from "@/lib/image-models";
 import { generateImage } from "@/lib/images.functions";
 import { formatQuota, PLANS } from "@/lib/plans";
+import { uploadForAi } from "@/lib/uploads.functions";
 import { cn } from "@/lib/utils";
 
 

@@ -2,6 +2,8 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 
 import { Shimmer } from "@/components/ai-elements/shimmer";
+import { GuestChat } from "@/components/GuestChat";
+
 import { useAuth } from "@/hooks/useAuth";
 import { createConversation, listConversations, listMessages } from "@/lib/chat-db";
 

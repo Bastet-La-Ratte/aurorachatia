@@ -30,12 +30,7 @@ function Index() {
   const started = useRef(false);
 
   useEffect(() => {
-    if (loading) return;
-    if (!session) {
-      navigate({ to: "/auth", replace: true });
-      return;
-    }
-    if (started.current) return;
+    if (loading || !session || started.current) return;
     started.current = true;
 
     (async () => {
@@ -55,6 +50,8 @@ function Index() {
     });
   }, [loading, session, navigate]);
 
+  if (!loading && !session) return <GuestChat />;
+
   return (
     <main className="flex min-h-screen items-center justify-center bg-background">
       <h1 className="sr-only">Aurora Chat</h1>
@@ -62,3 +59,4 @@ function Index() {
     </main>
   );
 }
+

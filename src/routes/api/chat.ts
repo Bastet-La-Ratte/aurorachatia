@@ -11,7 +11,6 @@ export const Route = createFileRoute("/api/chat")({
     handlers: {
       POST: async ({ request }) => {
         const userId = await getUserIdFromRequest(request);
-        if (!userId) return new Response("Unauthorized", { status: 401 });
 
         const body = (await request.json()) as { messages?: unknown };
         if (!Array.isArray(body.messages)) {
@@ -20,6 +19,24 @@ export const Route = createFileRoute("/api/chat")({
 
         const key = process.env["LOVABLE_API_KEY"];
         if (!key) return new Response("Missing LOVABLE_API_KEY", { status: 500 });
+
+        const gateway = createLovableAiGatewayProvider(key);
+
+        // Guest mode: no account, no persistence, short memory, no tools.
+        if (!userId) {
+          const guestMessages = (body.messages as UIMessage[]).slice(-6);
+          try {
+            const result = streamText({
+              model: gateway("google/gemini-3.6-flash"),
+              system: `${buildSystemPrompt(null)}\nTu discutes avec un visiteur non connecté : tu ne gardes qu'une mémoire très courte de la conversation et tu ne peux ni créer ni lire de fichiers ou d'images. Si on te le demande, invite poliment à créer un compte gratuit.`,
+              messages: await convertToModelMessages(guestMessages),
+            });
+            return result.toUIMessageStreamResponse({ originalMessages: guestMessages });
+          } catch (error) {
+            console.error("[chat:guest]", error);
+            return new Response("AI request failed", { status: 500 });
+          }
+        }
 
         const quota = await consumeQuota(userId, "message");
         if (!quota.allowed) {
@@ -33,8 +50,8 @@ export const Route = createFileRoute("/api/chat")({
         }
 
         const profile = await getAiProfile(userId);
-        const gateway = createLovableAiGatewayProvider(key);
         const messages = body.messages as UIMessage[];
+
 
         const createFile = tool({
           description:

@@ -739,7 +739,7 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
                       onValueChange={(value) => setGenerator(value as ImageGenerator)}
                     >
                       <SelectTrigger className="h-8 w-[170px] max-w-full text-xs" aria-label="Générateur d'images">
-                        <SelectValue />
+                        <SelectValue>{IMAGE_GENERATORS[generator].label}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>
                         {IMAGE_GENERATOR_ORDER.map((key) => (

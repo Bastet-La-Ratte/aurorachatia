@@ -56,10 +56,10 @@ export function GuestChat() {
   };
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
-      <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+    <div className="app-viewport flex flex-col overflow-hidden bg-background text-foreground">
+      <header className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-border px-3 py-3 sm:px-4">
         <div className="flex min-w-0 items-center gap-2">
-          <img src={logo} alt="Aurora Chat" width={512} height={512} className="h-7 w-7" />
+          <img src={logo} alt="Aurora Chat" width={512} height={512} className="h-7 w-7 shrink-0" />
           <span className="truncate font-display text-base font-semibold tracking-tight">
             Aurora Chat
           </span>
@@ -77,7 +77,7 @@ export function GuestChat() {
         </div>
       </header>
 
-      <Conversation className="mx-auto w-full max-w-3xl flex-1">
+      <Conversation className="mx-auto min-h-0 w-full max-w-3xl flex-1">
         <ConversationContent>
           {messages.length === 0 ? (
             <ConversationEmptyState
@@ -98,7 +98,7 @@ export function GuestChat() {
         <ConversationScrollButton />
       </Conversation>
 
-      <div className="mx-auto w-full max-w-3xl px-4 pb-4">
+      <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-4">
         <PromptInput onSubmit={submit}>
           <PromptInputTextarea
             value={input}

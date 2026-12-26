@@ -423,10 +423,10 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
   };
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background text-foreground">
+    <div className="app-viewport flex overflow-hidden bg-background text-foreground">
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-sidebar-border bg-sidebar transition-transform md:static md:translate-x-0",
+          "mobile-menu-safe fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col border-r border-sidebar-border bg-sidebar transition-transform md:static md:translate-x-0",
           sidebarOpen ? "translate-x-0" : "-translate-x-full",
         )}
       >
@@ -468,7 +468,7 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="mr-1 opacity-0 transition-opacity group-hover:opacity-100"
+                className="mr-1 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:hover)]:opacity-0"
                 aria-label="Supprimer la discussion"
                 onClick={() => removeChat.mutate(conversation.id)}
               >
@@ -525,8 +525,8 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
         />
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-2 border-b border-border px-4 py-3 md:hidden">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <header className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-3 md:hidden">
           <Button
             variant="ghost"
             size="icon-sm"
@@ -538,7 +538,7 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
           <span className="font-display text-sm font-semibold">Aurora Chat</span>
         </header>
 
-        <Conversation className="flex-1">
+        <Conversation className="min-h-0 flex-1">
           <ConversationContent className="mx-auto w-full max-w-3xl px-4 py-6">
             {messages.length === 0 ? (
               <ConversationEmptyState
@@ -667,7 +667,7 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
           <ConversationScrollButton />
         </Conversation>
 
-        <div className="border-t border-border bg-background px-4 py-4">
+        <div className="shrink-0 border-t border-border bg-background px-3 py-3 sm:px-4 sm:py-4">
           <div className="mx-auto w-full max-w-3xl">
             <PromptInput onSubmit={submit}>
               {(pending.length > 0 || uploading) && (
@@ -699,8 +699,8 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
                 onChange={(event) => setInput(event.target.value)}
                 placeholder={imageMode ? "Décris l'image à générer…" : "Écris ton message…"}
               />
-              <PromptInputFooter className="justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2">
+              <PromptInputFooter className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -738,7 +738,7 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
                       value={generator}
                       onValueChange={(value) => setGenerator(value as ImageGenerator)}
                     >
-                      <SelectTrigger className="h-8 w-[170px] text-xs" aria-label="Générateur d'images">
+                      <SelectTrigger className="h-8 w-[170px] max-w-full text-xs" aria-label="Générateur d'images">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>

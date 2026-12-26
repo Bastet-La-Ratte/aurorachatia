@@ -8,3 +8,6 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Mobile installation uses a manifest and local icons only, without an app-shell service worker, because offline use was not requested.
+- Apply safe-area insets once on the document body; full-height chat layouts subtract those insets from the dynamic viewport, while fixed mobile menus handle their own insets.

@@ -14,6 +14,47 @@ export type Database = {
   }
   public: {
     Tables: {
+      chat_model_usage: {
+        Row: {
+          day: string
+          messages: number
+          model: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          day?: string
+          messages?: number
+          model: string
+          user_id: string
+        }
+        Update: {
+          day?: string
+          messages?: number
+          model?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      chat_rate_usage: {
+        Row: {
+          requests: number
+          user_id: string
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          requests?: number
+          user_id: string
+          window_start: string
+        }
+        Update: {
+          requests?: number
+          user_id?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
       conversations: {
         Row: {
           created_at: string
@@ -41,6 +82,7 @@ export type Database = {
       }
       daily_usage: {
         Row: {
+          chat_credits: number
           day: string
           images: number
           messages: number
@@ -49,6 +91,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          chat_credits?: number
           day?: string
           images?: number
           messages?: number
@@ -56,6 +99,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          chat_credits?: number
           day?: string
           images?: number
           messages?: number
@@ -110,6 +154,7 @@ export type Database = {
           display_name: string
           id: string
           plan: Database["public"]["Enums"]["plan_tier"]
+          plan_tier: string
           updated_at: string
         }
         ComputedFields: never
@@ -122,6 +167,7 @@ export type Database = {
           display_name?: string
           id: string
           plan?: Database["public"]["Enums"]["plan_tier"]
+          plan_tier?: string
           updated_at?: string
         }
         Update: {
@@ -133,6 +179,7 @@ export type Database = {
           display_name?: string
           id?: string
           plan?: Database["public"]["Enums"]["plan_tier"]
+          plan_tier?: string
           updated_at?: string
         }
         Relationships: []
@@ -142,14 +189,24 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      consume_chat_credits: {
+        Args: { _cost: number; _model: string; _user_id: string }
+        Returns: Json
+      }
+      consume_image_quota: {
+        Args: { _tier: string; _user_id: string }
+        Returns: Json
+      }
       consume_quota: {
         Args: { _kind: string; _user_id: string }
         Returns: Json
       }
+      plan_chat_credit_limit: { Args: { _plan: string }; Returns: number }
       plan_quota: {
         Args: { _kind: string; _plan: Database["public"]["Enums"]["plan_tier"] }
         Returns: number
       }
+      plan_quota_v2: { Args: { _kind: string; _plan: string }; Returns: number }
     }
     Enums: {
       plan_tier: "free" | "pro" | "ultra"

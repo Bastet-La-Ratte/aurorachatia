@@ -33,7 +33,7 @@ export type AiProfile = {
 export async function getAiProfile(userId: string): Promise<AiProfile | null> {
   const { data } = await supabaseAdmin
     .from("profiles")
-    .select("ai_name, ai_tone, ai_length, custom_instructions, display_name, plan")
+    .select("ai_name, ai_tone, ai_length, custom_instructions, display_name, plan:plan_tier")
     .eq("id", userId)
     .maybeSingle();
   return (data as AiProfile | null) ?? null;
@@ -73,4 +73,16 @@ export function buildSystemPrompt(profile: AiProfile | null): string {
     );
   }
   return lines.join("\n");
+}
+
+export type ChatQuotaResult = QuotaResult & { reason: "ok" | "credits" | "rate" | "model_cap" };
+export async function consumeChatCredits(userId: string, model: string, cost: number): Promise<ChatQuotaResult> {
+  const { data, error } = await supabaseAdmin.rpc("consume_chat_credits", { _user_id: userId, _model: model, _cost: cost });
+  if (error) throw error;
+  return data as unknown as ChatQuotaResult;
+}
+export async function consumeImageQuota(userId: string, tier: "fast" | "standard" | "hd"): Promise<QuotaResult> {
+  const { data, error } = await supabaseAdmin.rpc("consume_image_quota", { _user_id: userId, _tier: tier });
+  if (error) throw error;
+  return data as unknown as QuotaResult;
 }

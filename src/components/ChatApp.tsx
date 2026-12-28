@@ -61,6 +61,7 @@ import {
   type ImageGenerator,
 } from "@/lib/image-models";
 import { generateImage } from "@/lib/images.functions";
+import { CHAT_MODELS, DEFAULT_CHAT_MODEL, canUseChatModel, findChatModel, remainingCredits, type ChatModelId } from "@/lib/chat-models";
 import { formatQuota, PLANS } from "@/lib/plans";
 import { uploadForAi } from "@/lib/uploads.functions";
 import { cn } from "@/lib/utils";
@@ -162,6 +163,7 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
   const [imagePending, setImagePending] = useState(false);
   const [imageProgress, setImageProgress] = useState(0);
   const progressTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [chatModel, setChatModel] = useState<ChatModelId>(DEFAULT_CHAT_MODEL);
   const [generator, setGenerator] = useState<ImageGenerator>(DEFAULT_IMAGE_GENERATOR);
   const createImage = useServerFn(generateImage);
   const sendUpload = useServerFn(uploadForAi);
@@ -236,6 +238,10 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
   const conversations = useQuery({ queryKey: ["conversations"], queryFn: listConversations });
   const profile = useQuery({ queryKey: ["profile"], queryFn: getProfile });
   const usage = useQuery({ queryKey: ["usage"], queryFn: getUsage });
+  useEffect(() => {
+    const selected = findChatModel(chatModel);
+    if (profile.data && selected && !canUseChatModel(profile.data.plan, selected)) setChatModel(DEFAULT_CHAT_MODEL);
+  }, [profile.data, chatModel]);
   const history = useQuery({
     queryKey: ["messages", conversationId],
     queryFn: () => listMessages(conversationId),
@@ -257,11 +263,8 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
     messages: initialMessages,
     transport,
     onError: (error) => {
-      const message = error.message.includes("429")
-        ? "Trop de requêtes d'un coup, réessaie dans un instant."
-        : error.message.includes("402")
-          ? "Tu as atteint ta limite de messages du jour. Change de formule pour continuer."
-          : "L'IA n'a pas pu répondre. Réessaie.";
+      const message = error.message || "L'IA n'a pas pu répondre.";
+      void queryClient.invalidateQueries({ queryKey: ["usage"] });
       toast.error(message);
     },
     onFinish: async ({ message }) => {
@@ -404,7 +407,7 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
       .filter(Boolean)
       .join("\n\n");
 
-    sendMessage(mediaFiles.length > 0 ? { text: prompt, files: mediaFiles } : { text: prompt });
+    sendMessage(mediaFiles.length > 0 ? { text: prompt, files: mediaFiles } : { text: prompt }, { body: { model: chatModel } });
 
     const noted = [
       text,
@@ -487,8 +490,7 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
             >
               <span className="font-semibold">Formule {PLANS[profile.data.plan].name}</span>
               <span className="mt-1 block text-muted-foreground">
-                {(usage.data?.messages ?? 0).toLocaleString("fr-FR")}/
-                {formatQuota(PLANS[profile.data.plan].messagesPerDay)} messages ·{" "}
+                {formatQuota(remainingCredits(PLANS[profile.data.plan].creditsPerDay, usage.data?.chat_credits ?? 0))} crédits restants ·{" "}
                 {(usage.data?.images ?? 0).toLocaleString("fr-FR")}/
                 {formatQuota(PLANS[profile.data.plan].imagesPerDay)} images ·{" "}
                 {(usage.data?.uploads ?? 0).toLocaleString("fr-FR")}/
@@ -552,7 +554,7 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
                   />
                 }
                 title="Pose ta première question"
-                description="Code, rédaction, idées, explications — messages illimités."
+                description="Code, rédaction, idées, explications — choisis ton modèle ci-dessous."
               />
             ) : (
               messages.map((message) => {
@@ -733,6 +735,20 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
                     <ImageIcon />
                     Image
                   </Button>
+                  {!imageMode && (
+                    <Select value={chatModel} onValueChange={(value) => { const model = findChatModel(value); if (model) setChatModel(model.id); }} disabled={busy}>
+                      <SelectTrigger className="h-8 w-[220px] max-w-full text-xs" aria-label="Modèle de chat">
+                        <SelectValue>{findChatModel(chatModel)?.label} · {findChatModel(chatModel)?.cost} cr.</SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {CHAT_MODELS.map(model => (
+                          <SelectItem key={model.id} value={model.id} disabled={!canUseChatModel(profile.data?.plan ?? "free", model)}>
+                            {model.label} · {model.cost} crédit{model.cost > 1 ? "s" : ""}{model.legacy ? " · Ancien" : ""}{!canUseChatModel(profile.data?.plan ?? "free", model) ? " · Dès Plus" : ""}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
                   {imageMode && (
                     <Select
                       value={generator}

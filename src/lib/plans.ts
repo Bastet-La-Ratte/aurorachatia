@@ -1,68 +1,13 @@
-export type PlanTier = "free" | "pro" | "ultra";
-
-export type PlanInfo = {
-  id: PlanTier;
-  name: string;
-  price: string;
-  priceNote: string;
-  messagesPerDay: number | null;
-  imagesPerDay: number | null;
-  uploadsPerDay: number | null;
-  features: string[];
-};
-
+export type PlanTier = "free" | "plus" | "pro" | "ultra" | "titan";
+export type PlanInfo = { id: PlanTier; name: string; price: string; priceNote: string; creditsPerDay: number | null; imagesPerDay: number | null; uploadsPerDay: number | null; features: string[] };
 export const PLANS: Record<PlanTier, PlanInfo> = {
-  free: {
-    id: "free",
-    name: "Gratuit",
-    price: "0 €",
-    priceNote: "pour toujours",
-    messagesPerDay: 1000,
-    imagesPerDay: 1,
-    uploadsPerDay: 10,
-    features: [
-      "1 000 messages par jour",
-      "1 image générée par jour",
-      "10 fichiers envoyés à l'IA par jour",
-      "Historique de discussions sauvegardé",
-      "Personnalisation de l'IA",
-    ],
-  },
-  pro: {
-    id: "pro",
-    name: "Pro",
-    price: "4,99 €",
-    priceNote: "par mois",
-    messagesPerDay: 10000,
-    imagesPerDay: 50,
-    uploadsPerDay: 200,
-    features: [
-      "10 000 messages par jour",
-      "50 images générées par jour",
-      "200 fichiers envoyés à l'IA par jour",
-      "Réponses prioritaires",
-      "Personnalisation avancée de l'IA",
-    ],
-  },
-  ultra: {
-    id: "ultra",
-    name: "Ultra",
-    price: "9,99 €",
-    priceNote: "par mois",
-    messagesPerDay: null,
-    imagesPerDay: null,
-    uploadsPerDay: null,
-    features: [
-      "Messages illimités",
-      "Images illimitées",
-      "Fichiers envoyés à l'IA illimités",
-      "Réponses prioritaires",
-      "Toutes les options de personnalisation",
-    ],
-  },
+  free: {"id": "free", "name": "Gratuit", "price": "0 €", "priceNote": "pour toujours", "creditsPerDay": 100, "imagesPerDay": 1, "uploadsPerDay": 10, "features": ["100 crédits de chat par jour", "Modèles légers inclus", "1 images par jour", "10 fichiers par jour", "Historique sauvegardé et IA personnalisable"]},
+  plus: {"id": "plus", "name": "Plus", "price": "4,99 €", "priceNote": "par mois", "creditsPerDay": 800, "imagesPerDay": 30, "uploadsPerDay": 150, "features": ["800 crédits de chat par jour", "Les 37 modèles de chat inclus", "30 images par jour", "150 fichiers par jour", "Historique sauvegardé et IA personnalisable"]},
+  pro: {"id": "pro", "name": "Pro", "price": "12,99 €", "priceNote": "par mois", "creditsPerDay": 2500, "imagesPerDay": 200, "uploadsPerDay": 1000, "features": ["2 500 crédits de chat par jour", "Les 37 modèles de chat inclus", "200 images par jour", "1 000 fichiers par jour", "Historique sauvegardé et IA personnalisable"]},
+  ultra: {"id": "ultra", "name": "Ultra", "price": "19,99 €", "priceNote": "par mois", "creditsPerDay": 5000, "imagesPerDay": 500, "uploadsPerDay": null, "features": ["5 000 crédits de chat par jour", "Les 37 modèles de chat inclus", "500 images HD/jour + standard illimité", "Fichiers illimités", "Historique sauvegardé et IA personnalisable"]},
+  titan: {"id": "titan", "name": "Titan", "price": "30,99 €", "priceNote": "par mois", "creditsPerDay": null, "imagesPerDay": null, "uploadsPerDay": null, "features": ["Crédits de chat illimités", "Les 37 modèles de chat inclus", "Images illimitées", "Fichiers illimités", "Historique sauvegardé et IA personnalisable", "GPT-6 Astra et Fable 5.1 : 1 000 messages/jour chacun"]},
 };
-
-export const PLAN_ORDER: PlanTier[] = ["free", "pro", "ultra"];
+export const PLAN_ORDER: PlanTier[] = ["free", "plus", "pro", "ultra", "titan"];
 
 export function formatQuota(limit: number | null): string {
   return limit === null ? "illimité" : limit.toLocaleString("fr-FR");

@@ -25,6 +25,8 @@ import { AI_LENGTHS, AI_TONES, formatQuota, PLANS } from "@/lib/plans";
 export const Route = createFileRoute("/settings")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { title: "Paramètres du compte — Aurora Chat" },
       {
         name: "description",
@@ -94,7 +96,7 @@ function SettingsPage() {
   }
 
   const plan = PLANS[profile.data.plan];
-  const used = usage.data ?? { messages: 0, images: 0, uploads: 0 };
+  const used = usage.data ?? { messages: 0, chat_credits: 0, images: 0, uploads: 0 };
 
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-10">
@@ -123,8 +125,9 @@ function SettingsPage() {
         </p>
 
         <div className="mt-5 space-y-4">
-          <QuotaBar label="Messages aujourd'hui" used={used.messages} limit={plan.messagesPerDay} />
-          <QuotaBar label="Images aujourd'hui" used={used.images} limit={plan.imagesPerDay} />
+          <QuotaBar label="Crédits de chat utilisés aujourd’hui" used={used.chat_credits} limit={plan.creditsPerDay} />
+          <p className="text-xs text-muted-foreground">{plan.creditsPerDay === null ? "Crédits illimités" : `${Math.max(0, plan.creditsPerDay - used.chat_credits).toLocaleString("fr-FR")} crédits restants`}. Remise à zéro à 00 h UTC. Images et fichiers ne consomment pas ces crédits.</p>
+          <QuotaBar label={profile.data.plan === "ultra" ? "Images HD aujourd’hui (standard illimité)" : "Images aujourd’hui"} used={used.images} limit={plan.imagesPerDay} />
           <QuotaBar
             label="Fichiers envoyés aujourd'hui"
             used={used.uploads}

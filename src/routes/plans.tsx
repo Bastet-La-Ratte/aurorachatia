@@ -8,22 +8,24 @@ import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { getProfile, updateProfile } from "@/lib/account-db";
-import { PLANS, PLAN_ORDER } from "@/lib/plans";
+import { PLANS, PLAN_ORDER, type PlanTier } from "@/lib/plans";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/plans")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { title: "Formules et tarifs — Aurora Chat" },
       {
         name: "description",
         content:
-          "Gratuit : 1 000 messages, 1 image et 10 fichiers par jour. Pro à 4,99 € : 10 000 messages, 50 images et 200 fichiers. Ultra à 9,99 € : tout en illimité.",
+          "Gratuit : 100 crédits/jour. Plus : 800. Pro : 2 500. Ultra : 5 000. Titan : illimité. Compare les cinq formules Aurora.",
       },
       { property: "og:title", content: "Formules et tarifs — Aurora Chat" },
       {
         property: "og:description",
-        content: "Gratuit, Pro à 4,99 €/mois, Ultra à 9,99 €/mois avec usage illimité.",
+        content: "Gratuit, Plus à 4,99 €, Pro à 12,99 €, Ultra à 19,99 € et Titan à 30,99 € par mois.",
       },
     ],
   }),
@@ -42,7 +44,7 @@ function PlansPage() {
   const profile = useQuery({ queryKey: ["profile"], queryFn: getProfile, enabled: !!session });
 
   const choose = useMutation({
-    mutationFn: (plan: "free" | "pro" | "ultra") => updateProfile({ plan }),
+    mutationFn: (plan: PlanTier) => updateProfile({ plan }),
     onSuccess: async (_data, plan) => {
       await queryClient.invalidateQueries({ queryKey: ["profile"] });
       toast.success(`Formule ${PLANS[plan].name} activée.`);
@@ -61,7 +63,7 @@ function PlansPage() {
   const current = profile.data.plan;
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-10">
+    <main className="mx-auto w-full max-w-7xl px-4 py-10">
       <Button variant="ghost" size="sm" asChild>
         <Link to="/settings">
           <ArrowLeft />
@@ -78,7 +80,7 @@ function PlansPage() {
         </p>
       </header>
 
-      <div className="mt-10 grid gap-4 md:grid-cols-3">
+      <div className="mt-10 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {PLAN_ORDER.map((id) => {
           const plan = PLANS[id];
           const active = id === current;
@@ -119,6 +121,7 @@ function PlansPage() {
         })}
       </div>
 
+      <p className="mt-6 text-center text-sm text-muted-foreground">1 à 25 crédits par message selon le modèle. GPT-6 Luna par défaut : 1 crédit. Tous les modèles dès Plus. Remise à zéro quotidienne à 00 h UTC.</p>
       <p className="mt-8 text-center text-xs text-muted-foreground">
         Le paiement en ligne n'est pas encore branché : les formules payantes s'activent
         immédiatement sur ton compte le temps de la phase de test.

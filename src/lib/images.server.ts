@@ -1,5 +1,6 @@
+import { generateImage as gatewayGenerateImage, GatewayError } from "@lovable.dev/ai-gateway";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { consumeQuota } from "@/lib/quota.server";
+import { consumeImageQuota } from "@/lib/quota.server";
 import type { GenerateImageResult } from "@/lib/images.functions";
 
 import { IMAGE_GENERATORS, type ImageGenerator } from "@/lib/image-models";
@@ -7,18 +8,20 @@ import { IMAGE_GENERATORS, type ImageGenerator } from "@/lib/image-models";
 const BUCKET = "ai-images";
 const TEN_YEARS = 60 * 60 * 24 * 365 * 10;
 
-function requestBody(generator: ImageGenerator, prompt: string) {
-  const model = IMAGE_GENERATORS[generator].id;
-  if (generator === "gemini") {
-    return {
-      model,
-      messages: [{ role: "user", content: prompt }],
-      modalities: ["image", "text"],
-    };
+export async function requestImage(generator: ImageGenerator, prompt: string) {
+  switch (generator) {
+    case "gpt-image": return gatewayGenerateImage({ model: "openai/gpt-image-2", prompt, size: "1024x1024", quality: "medium", n: 1 });
+    case "gpt-flare": return gatewayGenerateImage({ model: "openai/gpt-image-2.5-flare", prompt, size: "1024x1024", quality: "medium", n: 1 });
+    case "gpt-sunburst": return gatewayGenerateImage({ model: "openai/gpt-image-2.5-sunburst", prompt, size: "1024x1024", quality: "high", n: 1 });
+    case "gpt-flare-26": return gatewayGenerateImage({ model: "openai/gpt-image-2.6-flare", prompt, size: "1024x1024", quality: "medium", n: 1 });
+    case "gpt-sunburst-26": return gatewayGenerateImage({ model: "openai/gpt-image-2.6-sunburst", prompt, size: "1024x1024", quality: "high", n: 1 });
+    case "gemini-25": return gatewayGenerateImage({ model: "google/gemini-2.5-flash-image", prompt });
+    case "gemini": return gatewayGenerateImage({ model: "google/gemini-3.1-flash-image", prompt });
+    case "gemini-pro": return gatewayGenerateImage({ model: "google/gemini-3-pro-image", prompt });
+    case "gemini-lite": return gatewayGenerateImage({ model: "google/gemini-3.1-flash-lite-image", prompt });
+    case "nano-banana": return gatewayGenerateImage({ model: "google/gemini-nano-banana-3", prompt });
   }
-  return { model, prompt, size: "1024x1024", quality: "medium", n: 1 };
 }
-
 
 function decodeBase64(base64: string): Uint8Array {
   const binary = atob(base64);
@@ -32,10 +35,7 @@ export async function runImageGeneration(
   prompt: string,
   generator: ImageGenerator = "gpt-image",
 ): Promise<GenerateImageResult> {
-  const key = process.env["LOVABLE_API_KEY"];
-  if (!key) return { ok: false, reason: "error", message: "Configuration IA manquante." };
-
-  const quota = await consumeQuota(userId, "image");
+  const quota = await consumeImageQuota(userId, IMAGE_GENERATORS[generator].tier);
   if (!quota.allowed) {
     return {
       ok: false,
@@ -44,39 +44,19 @@ export async function runImageGeneration(
     };
   }
 
-  const response = await fetch("https://ai.gateway.lovable.dev/v1/images/generations", {
-    method: "POST",
-    headers: { "content-type": "application/json", "Lovable-API-Key": key },
-    body: JSON.stringify(requestBody(generator, prompt)),
-  });
-
-  if (!response.ok) {
-    const text = await response.text();
-    console.error("[image]", response.status, text.slice(0, 500));
-    if (response.status === 429) {
-      return { ok: false, reason: "rate", message: "Trop de demandes, réessaie dans un instant." };
+  let payload;
+  try {
+    payload = await requestImage(generator, prompt);
+  } catch (error) {
+    if (error instanceof GatewayError) {
+      console.error("[image]", error.code, error.httpStatus, error.ids);
+      if (error.code === "rate_limited") return { ok: false, reason: "rate", message: "Trop de demandes. Réessaie plus tard." };
+      if (error.code === "payment_required") return { ok: false, reason: "credits", message: "Le crédit IA de l’application est épuisé." };
+      if (error.code === "permission_denied") return { ok: false, reason: "error", message: "Ce générateur n’est pas accessible actuellement. Choisis un autre générateur." };
+      if (error.remote?.code === "content_filter") return { ok: false, reason: "error", message: "Cette demande a été refusée par la modération." };
     }
-    if (response.status === 402 || response.status === 403) {
-      return {
-        ok: false,
-        reason: "credits",
-        message: "Le crédit IA de l'application est épuisé pour la génération d'images.",
-      };
-    }
-    if (text.includes("content_policy_violation") || text.includes("moderation_blocked")) {
-      return {
-        ok: false,
-        reason: "error",
-        message:
-          "Cette demande a été refusée par la modération (personnages ou personnes protégés). Reformule avec une description générique.",
-      };
-    }
-    return { ok: false, reason: "error", message: "La génération d'image a échoué." };
+    return { ok: false, reason: "error", message: "La génération d’image a échoué. Aucun nouvel essai automatique n’a été lancé." };
   }
-
-  const payload = (await response.json()) as {
-    data?: { b64_json?: string; url?: string }[];
-  };
   const first = payload.data?.[0];
   if (!first?.b64_json) {
     if (first?.url) return { ok: true, url: first.url, used: quota.used, limit: quota.limit };

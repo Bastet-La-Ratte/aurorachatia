@@ -47,7 +47,7 @@ function SettingsPage() {
   const { session, loading } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [form, setForm] = useState<Omit<Profile, "id" | "plan"> | null>(null);
+  const [form, setForm] = useState<Omit<Profile, "id" | "plan" | "chat_model"> | null>(null);
   const [password, setPassword] = useState("");
 
   useEffect(() => {

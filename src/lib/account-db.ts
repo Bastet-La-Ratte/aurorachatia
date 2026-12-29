@@ -9,6 +9,7 @@ export type Profile = {
   ai_tone: string;
   ai_length: string;
   custom_instructions: string;
+  chat_model: string;
 };
 
 export type Usage = { messages: number; chat_credits: number; images: number; uploads: number };
@@ -19,7 +20,7 @@ export async function getProfile(): Promise<Profile> {
 
   const { data, error } = await supabase
     .from("profiles")
-    .select("id, display_name, plan:plan_tier, ai_name, ai_tone, ai_length, custom_instructions")
+    .select("id, display_name, plan:plan_tier, ai_name, ai_tone, ai_length, custom_instructions, chat_model")
     .eq("id", auth.user.id)
     .maybeSingle();
   if (error) throw error;
@@ -29,7 +30,7 @@ export async function getProfile(): Promise<Profile> {
   const { data: created, error: insertError } = await supabase
     .from("profiles")
     .insert({ id: auth.user.id })
-    .select("id, display_name, plan:plan_tier, ai_name, ai_tone, ai_length, custom_instructions")
+    .select("id, display_name, plan:plan_tier, ai_name, ai_tone, ai_length, custom_instructions, chat_model")
     .single();
   if (insertError) throw insertError;
   return created as Profile;

@@ -114,6 +114,7 @@ export type Database = {
           conversation_id: string
           created_at: string
           id: string
+          model_id: string | null
           role: string
           user_id: string
         }
@@ -123,6 +124,7 @@ export type Database = {
           conversation_id: string
           created_at?: string
           id?: string
+          model_id?: string | null
           role: string
           user_id: string
         }
@@ -131,6 +133,7 @@ export type Database = {
           conversation_id?: string
           created_at?: string
           id?: string
+          model_id?: string | null
           role?: string
           user_id?: string
         }
@@ -149,6 +152,7 @@ export type Database = {
           ai_length: string
           ai_name: string
           ai_tone: string
+          chat_model: string
           created_at: string
           custom_instructions: string
           display_name: string
@@ -162,6 +166,7 @@ export type Database = {
           ai_length?: string
           ai_name?: string
           ai_tone?: string
+          chat_model?: string
           created_at?: string
           custom_instructions?: string
           display_name?: string
@@ -174,6 +179,7 @@ export type Database = {
           ai_length?: string
           ai_name?: string
           ai_tone?: string
+          chat_model?: string
           created_at?: string
           custom_instructions?: string
           display_name?: string

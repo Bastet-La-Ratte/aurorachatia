@@ -8,6 +8,13 @@
       "when": 1798360323223,
       "tag": "0000_add_plan_tiers_chat_credits_and_image_tiers",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798531551424,
+      "tag": "0001_remember_selected_chat_model",
+      "breakpoints": true
     }
   ]
 }

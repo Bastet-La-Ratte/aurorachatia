@@ -11,3 +11,6 @@
 
 - Mobile installation uses a manifest and local icons only, without an app-shell service worker, because offline use was not requested.
 - Apply safe-area insets once on the document body; full-height chat layouts subtract those insets from the dynamic viewport, while fixed mobile menus handle their own insets.
+
+- Use the Lovable AI Gateway SDK with literal model dispatch; the generated contracts validate each native surface.
+- Persist chat-model preference in the profile and response model IDs in messages; server metadata identifies the actual model.

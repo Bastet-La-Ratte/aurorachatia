@@ -29,7 +29,8 @@ export const Route = createFileRoute("/api/chat")({
           return new Response(message, { status: quota.reason === "rate" ? 429 : 402 });
         }
       }
-      const system = buildSystemPrompt(profile) + (userId ? "\nQuand un fichier est demandé, utilise create_file et annonce le résultat sans recopier l'URL." : "\nVisiteur non connecté : mémoire courte, aucune sauvegarde, aucun fichier ni image. Invite à créer un compte si nécessaire.");
+      const system = buildSystemPrompt(profile) + `
+Le modèle réellement utilisé pour cette réponse est ${model.label} (${model.id}). Si on te le demande, donne ce nom exact.` + (userId ? "\nQuand un fichier est demandé, utilise create_file et annonce le résultat sans recopier l'URL." : "\nVisiteur non connecté : mémoire courte, aucune sauvegarde, aucun fichier ni image. Invite à créer un compte si nécessaire.");
       return chatStreamResponse(model, messages, system, userId, request.signal);
     } catch (error) { return new Response(gatewayErrorMessage(error), { status: 500 }); }
   } } },

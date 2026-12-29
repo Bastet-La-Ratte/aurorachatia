@@ -44,7 +44,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
-import { getProfile, getUsage } from "@/lib/account-db";
+import { getProfile, getUsage, updateProfile } from "@/lib/account-db";
 import {
   createConversation,
   deleteConversation,
@@ -238,10 +238,18 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
   const conversations = useQuery({ queryKey: ["conversations"], queryFn: listConversations });
   const profile = useQuery({ queryKey: ["profile"], queryFn: getProfile });
   const usage = useQuery({ queryKey: ["usage"], queryFn: getUsage });
+  const modelSave = useMutation({
+    mutationFn: (model: ChatModelId) => updateProfile({ chat_model: model }),
+    onSuccess: (_data, model) => {
+      queryClient.setQueryData(["profile"], (previous: Awaited<ReturnType<typeof getProfile>> | undefined) => previous ? { ...previous, chat_model: model } : previous);
+    },
+    onError: () => toast.error("Le modèle choisi n’a pas pu être mémorisé."),
+  });
   useEffect(() => {
-    const selected = findChatModel(chatModel);
-    if (profile.data && selected && !canUseChatModel(profile.data.plan, selected)) setChatModel(DEFAULT_CHAT_MODEL);
-  }, [profile.data, chatModel]);
+    if (!profile.data || modelSave.isPending) return;
+    const selected = findChatModel(profile.data.chat_model);
+    setChatModel(selected && canUseChatModel(profile.data.plan, selected) ? selected.id : DEFAULT_CHAT_MODEL);
+  }, [profile.data, modelSave.isPending]);
   const history = useQuery({
     queryKey: ["messages", conversationId],
     queryFn: () => listMessages(conversationId),
@@ -253,6 +261,7 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
       (history.data ?? []).map((row) => ({
         id: row.id,
         role: row.role,
+        metadata: { modelId: row.model_id },
         parts: [{ type: "text" as const, text: row.content }],
       })),
     [history.data],
@@ -277,7 +286,8 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
         .join("\n\n");
       if (!content) return;
       try {
-        await saveMessage(conversationId, "assistant", content);
+        const metadata = message.metadata as { modelId?: string } | undefined;
+        await saveMessage(conversationId, "assistant", content, metadata?.modelId);
         await queryClient.invalidateQueries({ queryKey: ["conversations"] });
         await queryClient.invalidateQueries({ queryKey: ["usage"] });
       } catch {
@@ -570,6 +580,11 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
                         message.role === "assistant" && "bg-transparent px-0 text-foreground",
                       )}
                     >
+                      {message.role === "assistant" && !image && (() => {
+                        const id = (message.metadata as { modelId?: string } | undefined)?.modelId;
+                        const usedModel = id ? findChatModel(id) : undefined;
+                        return usedModel ? <p className="mb-2 text-xs text-muted-foreground">Modèle utilisé : {usedModel.label}</p> : null;
+                      })()}
                       {image ? (
                         <figure className="space-y-2">
                           <img
@@ -736,7 +751,7 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
                     Image
                   </Button>
                   {!imageMode && (
-                    <Select value={chatModel} onValueChange={(value) => { const model = findChatModel(value); if (model) setChatModel(model.id); }} disabled={busy}>
+                    <Select value={chatModel} onValueChange={(value) => { const model = findChatModel(value); if (model) { setChatModel(model.id); modelSave.mutate(model.id); } }} disabled={busy || !profile.data || modelSave.isPending}>
                       <SelectTrigger className="h-8 w-[220px] max-w-full text-xs" aria-label="Modèle de chat">
                         <SelectValue>{findChatModel(chatModel)?.label} · {findChatModel(chatModel)?.cost} cr.</SelectValue>
                       </SelectTrigger>
@@ -752,7 +767,8 @@ export function ChatApp({ conversationId }: { conversationId: string }) {
                   {imageMode && (
                     <Select
                       value={generator}
-                      onValueChange={(value) => setGenerator(value as ImageGenerator)}
+                      onValueChange={(value) => { const key = IMAGE_GENERATOR_ORDER.find(key => key === value); if (key) setGenerator(key); }}
+                      disabled={imagePending}
                     >
                       <SelectTrigger className="h-8 w-[170px] max-w-full text-xs" aria-label="Générateur d'images">
                         <SelectValue>{IMAGE_GENERATORS[generator].label}</SelectValue>

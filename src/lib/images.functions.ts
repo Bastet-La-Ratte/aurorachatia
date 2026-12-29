@@ -1,6 +1,7 @@
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { IMAGE_GENERATOR_ORDER, DEFAULT_IMAGE_GENERATOR } from "./image-models";
 
 const InputSchema = z.object({
   // Trim then hard-cap so an over-long prompt is truncated instead of throwing.
@@ -8,7 +9,7 @@ const InputSchema = z.object({
     .string()
     .min(3)
     .transform((value) => value.trim().slice(0, 4000)),
-  generator: z.enum(["gpt-image", "gpt-image-mini", "gemini"]).default("gpt-image"),
+  generator: z.enum(IMAGE_GENERATOR_ORDER).default(DEFAULT_IMAGE_GENERATOR),
 });
 
 export type GenerateImageResult =

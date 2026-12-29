@@ -1,0 +1,1 @@
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS chat_model text NOT NULL DEFAULT 'openai/gpt-6-luna'; ALTER TABLE public.messages ADD COLUMN IF NOT EXISTS model_id text;

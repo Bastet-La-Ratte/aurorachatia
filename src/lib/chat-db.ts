@@ -11,6 +11,7 @@ export type StoredMessage = {
   role: "user" | "assistant";
   content: string;
   created_at: string;
+  model_id: string | null;
 };
 
 export async function listConversations(): Promise<Conversation[]> {
@@ -50,7 +51,7 @@ export async function renameConversation(id: string, title: string): Promise<voi
 export async function listMessages(conversationId: string): Promise<StoredMessage[]> {
   const { data, error } = await supabase
     .from("messages")
-    .select("id, role, content, created_at")
+    .select("id, role, content, created_at, model_id")
     .eq("conversation_id", conversationId)
     .order("created_at", { ascending: true });
   if (error) throw error;
@@ -61,12 +62,13 @@ export async function saveMessage(
   conversationId: string,
   role: "user" | "assistant",
   content: string,
+  modelId?: string,
 ): Promise<void> {
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) throw new Error("Non connecté");
   const { error } = await supabase
     .from("messages")
-    .insert({ conversation_id: conversationId, user_id: auth.user.id, role, content });
+    .insert({ conversation_id: conversationId, user_id: auth.user.id, role, content, ...(modelId ? { model_id: modelId } : {}) });
   if (error) throw error;
   await supabase
     .from("conversations")
